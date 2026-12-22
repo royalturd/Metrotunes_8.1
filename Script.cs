@@ -51,6 +51,7 @@ namespace MetroTunes
                     else if (what == "album") OpenAlbumOf(Playing);
                     else if (what == "local") { var r = (Row)Get<ListView>(arg.Split(' ')[0]).Items[int.Parse(arg.Split(' ')[1])]; OpenSongs(r.Title, r.Detail, r.Songs, false); }
                     else if (what == "sleep") SetSleep(arg == "end" ? -1 : arg == "off" ? 0 : DateTime.UtcNow.AddSeconds(int.Parse(arg)).Ticks);
+                    else if (what == "touch") { var p = BackgroundMediaPlayer.Current; Log.Write("touched, " + p.CurrentState); }   // what the app must never do
                     else if (what == "sleepmenu") ChooseSleep();
                     else if (what == "queue") PlayAt(int.Parse(arg), 0);
                     else if (what == "tab") Get<Pivot>("Tabs").SelectedIndex = int.Parse(arg);
@@ -61,7 +62,7 @@ namespace MetroTunes
                     else if (what == "previous") Send("previous", "", 0);
                     else if (what == "shuffle") Shuffle();
                     else if (what == "seek") SeekTo(double.Parse(arg));
-                    else if (what == "volume") BackgroundMediaPlayer.Current.Volume = double.Parse(arg);
+                    else if (what == "volume") { if (Settings.Text("state") == "playing") BackgroundMediaPlayer.Current.Volume = double.Parse(arg); }
                     else if (what == "shot") await ShotAsync(arg);
                     else if (what == "settings") OpenSettings(arg == "audio");
                     else if (what == "info") OpenInfo();

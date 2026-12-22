@@ -84,6 +84,7 @@ namespace MetroTunes.Audio
                 Remember();
                 if (_from > 0 && _from < s.NaturalDuration.TotalSeconds - 2) s.Position = TimeSpan.FromSeconds(_from);
                 _from = 0;
+                s.Play();   // AutoPlay alone sometimes left a song standing after the pause before it
                 Log.Write("opened " + s.NaturalDuration.ToString("mm\\:ss") + Memory());
             };
             p.MediaFailed += (s, e) =>
@@ -103,6 +104,7 @@ namespace MetroTunes.Audio
             {
                 if (Dead) return;
                 var playing = s.CurrentState == MediaPlayerState.Playing;
+                Log.Write("player " + s.CurrentState);
                 _controls.PlaybackStatus = playing ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Paused;
                 if (playing) Settings.Set("state", "playing");
                 else if (s.CurrentState == MediaPlayerState.Paused && Settings.Text("state") == "playing") { Settings.Set("state", "paused"); SavePosition(); }
@@ -116,6 +118,7 @@ namespace MetroTunes.Audio
         private void Cancelled(BackgroundTaskCancellationReason reason)
         {
             Log.Write("cancelled: " + reason + Memory());
+            if (!Dead) Settings.Set("beat", 0L);   // gone: the app must not touch the player only to read from it
             var mine = !Dead;
             if (mine) _live = null;
             if (_joined != null) _joined.Stop();
@@ -273,7 +276,7 @@ namespace MetroTunes.Audio
                 ? "<binding template=\"TileSquare150x150Text02\">" + words + "</binding><binding template=\"TileWide310x150Text09\">" + words + "</binding>"
                 : "<binding template=\"TileSquare71x71Image\">" + image + "</binding><binding template=\"TileSquare150x150PeekImageAndText02\">" + image + words
                     + "</binding><binding template=\"TileWide310x150PeekImage01\">" + image + words + "</binding>") + "</visual></tile>");
-            Windows.UI.Notifications.TileUpdateManager.CreateTileUpdaterForApplication().Update(new Windows.UI.Notifications.TileNotification(xml));
+            Windows.UI.Notifications.TileUpdateManager.CreateTileUpdaterForApplication("App").Update(new Windows.UI.Notifications.TileNotification(xml));
             Log.Write("start tile: " + (art == null ? "names" : "cover and names"));
         }
 

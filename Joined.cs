@@ -122,6 +122,7 @@ namespace MetroTunes.Audio
 
         private async Task<byte[]> FetchAsync(long from, int length)
         {
+            var asked = DateTime.UtcNow;
             for (var attempt = 1; ; attempt++)
             {
                 var status = 0;
@@ -133,7 +134,13 @@ namespace MetroTunes.Audio
                         using (var res = await _http.SendRequestAsync(req))
                         {
                             status = (int)res.StatusCode;
-                            if (status == 206) return (await res.Content.ReadAsBufferAsync()).ToArray();
+                            if (status == 206)
+                            {
+                                var data = (await res.Content.ReadAsBufferAsync()).ToArray();
+                                var took = (DateTime.UtcNow - asked).TotalSeconds;
+                                if (took > 3) Log.Write("slow: " + length / 1024 + " KB in " + took.ToString("0.0") + " s");
+                                return data;
+                            }
                         }
                     }
                 }

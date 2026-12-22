@@ -6,7 +6,6 @@ using System.Reflection;
 using System.Threading.Tasks;
 using MetroTunes.Core;
 using Windows.ApplicationModel.Activation;
-using Windows.ApplicationModel.Background;
 using Windows.Data.Json;
 using Windows.Foundation.Collections;
 using Windows.Media.Playback;
@@ -52,6 +51,8 @@ namespace MetroTunes
         {
             if (Window.Current.Content != null) { Window.Current.Activate(); return; }
             Log.Write("app started");
+            Suspending += (s, a) => Log.Write("app suspended");
+            Resuming += (s, a) => Log.Write("app resumed");
             Resources["MixAccentBrush"] = Accent;
             foreach (var f in new[] { "Normal:Segoe WP", "Light:Segoe WP Light", "SemiLight:Segoe WP SemiLight", "SemiBold:Segoe WP Semibold", "Bold:Segoe WP Bold", "Black:Segoe WP Black" })
                 Resources["Font" + f.Split(':')[0]] = new FontFamily(f.Split(':')[1]);
@@ -69,7 +70,6 @@ namespace MetroTunes
             var hiding = Windows.UI.ViewManagement.StatusBar.GetForCurrentView().HideAsync();   // clock and signal: more room for the app
             Window.Current.Activate();
             _visibleSince = DateTime.UtcNow.Ticks;
-            await AllowBackgroundAsync();
             await LoadQueueAsync();
             await LoadRecentAsync();
             _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -84,23 +84,6 @@ namespace MetroTunes
 #if TEST
             RunScript();
 #endif
-        }
-
-        /// <summary>Windows Phone wants its permission for background work renewed after each update of the app.</summary>
-        private static async Task AllowBackgroundAsync()
-        {
-            try
-            {
-                var v = Windows.ApplicationModel.Package.Current.Id.Version;
-                var version = v.Major + "." + v.Minor + "." + v.Build + "." + v.Revision;
-                var before = BackgroundExecutionManager.GetAccessStatus();
-                if (Settings.Text("allowed") != version) BackgroundExecutionManager.RemoveAccess();
-                var now = await BackgroundExecutionManager.RequestAccessAsync();
-                Settings.Set("allowed", version);
-                Log.Write("version " + version + ", background " + before + " > " + now + ", battery " + Windows.Phone.Devices.Power.Battery.GetDefault().RemainingChargePercent + "%, saver "
-                    + Windows.Phone.System.Power.PowerManager.PowerSavingMode + (Windows.Phone.System.Power.PowerManager.PowerSavingModeEnabled ? " enabled" : ""));
-            }
-            catch (Exception ex) { Log.Write("background access: 0x" + ex.HResult.ToString("X8") + " " + ex.Message); }
         }
 
         private void Wire()
@@ -156,6 +139,7 @@ namespace MetroTunes
             };
             Window.Current.VisibilityChanged += (s, e) =>
             {
+                Log.Write(e.Visible ? "app visible" : "app hidden");
                 if (_timer == null) return;
                 if (e.Visible) { _visibleSince = DateTime.UtcNow.Ticks; _timer.Start(); _tileTimer.Start(); Refresh(); } else { _timer.Stop(); _tileTimer.Stop(); }
             };
@@ -363,7 +347,7 @@ namespace MetroTunes
         {
             if (Playing == null) return;
             var state = Settings.Text("state");
-            try
+            if (TaskLives) try
             {
                 var p = BackgroundMediaPlayer.Current;
                 if (p.CurrentState == MediaPlayerState.Playing) { p.Pause(); return; }
@@ -372,6 +356,9 @@ namespace MetroTunes
             catch (Exception ex) { Log.Write("player gone: 0x" + ex.HResult.ToString("X8")); Restart(); }
             if (state != "loading" || !_sending) PlayAt(Settings.Int("index"), state == "ended" ? 0 : Settings.Number("pos"));
         }
+
+        /// <summary>Touching the player starts the audio task, so it is only touched when the task has just been heard, or to play.</summary>
+        private static bool TaskLives { get { return DateTime.UtcNow.Ticks - Settings.Long("beat") < TimeSpan.FromSeconds(15).Ticks; } }
 
         private static void Restart()
         {
@@ -397,7 +384,7 @@ namespace MetroTunes
                     BackgroundMediaPlayer.SendMessageToBackground(new ValueSet { { "cmd", "" } });
                 }
                 catch (Exception ex) { Log.Write("no audio task: 0x" + ex.HResult.ToString("X8")); }
-                Log.Write(name + " sent");
+                Log.Write(name + " sent" + (Window.Current.Visible ? "" : ", app not visible"));
                 var taken = false;
                 for (var i = 0; i < 40 && !taken; i++)
                 {
@@ -412,12 +399,12 @@ namespace MetroTunes
                 _cancelSeen = Settings.Long("cancelled");
                 if (taken && !cancelled) { if (attempt > 1) Log.Write(name + " taken at attempt " + attempt); _blocked = false; break; }
                 if (cancelled) await Task.Delay(1500);   // let the cancelled task end first
-                Log.Write(name + (cancelled ? ": task cancelled at start" : ": not answered") + ", attempt " + attempt);
+                Log.Write(name + (cancelled ? ": task cancelled at start" : ": not answered") + ", attempt " + attempt + ", battery " + Windows.Phone.Devices.Power.Battery.GetDefault().RemainingChargePercent + " %");
                 Restart();
                 await Task.Delay(700);
                 if (mine != _command) return;
                 if (attempt < 4) continue;
-                // Seen on a Lumia 930 with the battery under 20 %: Windows cancelled every start, whatever the app did.
+                // Seen on a Lumia 930: Windows cancelled every start, also after a restart of the phone, until another app had played.
                 Settings.Set("state", "failed");
                 _blocked = cancelled;
                 Refresh();
@@ -448,7 +435,7 @@ namespace MetroTunes
             var running = state == "playing" || state == "loading";
             Show("PlayIcon", !running);
             Show("PauseIcon", running);
-            Get<TextBlock>("Status").Text = state == "loading" ? "loading..." : state == "failed" && _blocked ? "windows is blocking background sound. check battery saver, or restart the phone." : state == "failed" ? "This song can't be played. Check your connection." : "";
+            Get<TextBlock>("Status").Text = state == "loading" ? "loading..." : state == "failed" && _blocked ? "windows is blocking the sound. play something in another music app for a moment, then try again here." : state == "failed" ? "This song can't be played. Check your connection." : "";
 
             double at = Settings.Number("pos"), length = Seconds(now.Length);
             if (state == "playing" || state == "paused")
@@ -463,8 +450,7 @@ namespace MetroTunes
                 }
                 try
                 {
-                    // Only while the task is known to live: touching the player starts it.
-                    if (DateTime.UtcNow.Ticks - beat < TimeSpan.FromSeconds(15).Ticks)
+                    if (TaskLives)
                     {
                         var p = BackgroundMediaPlayer.Current;
                         if (p.NaturalDuration > TimeSpan.Zero) { at = Math.Max(0, p.Position.TotalSeconds - Settings.Number("base")); length = Length(p); }
@@ -535,6 +521,7 @@ namespace MetroTunes
             var state = Settings.Text("state");
             if (state != "playing" && state != "paused") return;
             ShowSeek(part);
+            if (!TaskLives) { Settings.Set("pos", _seekTo * Seconds(Get<TextBlock>("Length").Text)); return; }   // play goes on from there
             try
             {
                 var p = BackgroundMediaPlayer.Current;
