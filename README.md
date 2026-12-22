@@ -8,16 +8,25 @@ A YouTube Music client for Windows Phone 8.1, in the style of MixRadio. The Wind
 
 These are mockups. The songs, artists and covers in them are made up.
 
-- Home page with live tiles, recently played, and mixes from YouTube Music
-- A live tile on the start screen with the song that is playing
-- Search for songs, albums, artists and mixes, each with its own page
-- Gapless playback and crossfade between songs from YouTube Music
-- Plays in the background and with the screen off
-- Lyrics that follow the song
-- Music stored on the phone, by song, artist, album and folder
-- Sign in with a QR code for liked songs, playlists and thumbs up/down (optional, everything else works without it)
-- Blurred player background, sleep timer, audio info page
-- Screensaver, and a choice of audio quality for Wi-Fi and mobile data
+## Finished
+
+- [x] Home page with live tiles, recently played, and mixes from YouTube Music
+- [x] A live tile on the start screen with the song that is playing
+- [x] Search for songs, albums, artists and mixes, each with its own page
+- [x] Gapless playback and crossfade between songs from YouTube Music
+- [x] Plays in the background and with the screen off
+- [x] Lyrics that follow the song
+- [x] Music stored on the phone, by song, artist, album and folder
+- [x] Sign in with a QR code for liked songs, playlists and thumbs up/down (optional, everything else works without it)
+- [x] Blurred player background, sleep timer, audio info page
+- [x] Screensaver, and a choice of audio quality for Wi-Fi and mobile data
+
+## To do
+
+- [ ] Test sign-in, liked songs, playlists and thumbs up/down on a phone
+- [ ] Check the live tile on the start screen in all three sizes
+- [ ] Find a way around Windows blocking the sound after an update (see [Build](#build))
+- [ ] First release
 
 Not here, unlike the Windows 10 Mobile version: choosing the audio output, cover art on the lock screen, and pinning to start. Music files on the phone and low quality streams change songs without gapless or crossfade.
 
