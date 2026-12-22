@@ -28,10 +28,11 @@ namespace MetroTunes
         private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
         private static int _lines;
 
-        public static void Write(string line) { var ignored = WriteAsync(DateTime.Now.ToString("HH:mm:ss") + "  " + line + "\r\n"); }
+        public static void Write(string line) { var ignored = WriteAsync(line); }
 
-        private static async Task WriteAsync(string line)
+        public static async Task WriteAsync(string line)
         {
+            line = DateTime.Now.ToString("HH:mm:ss") + "  " + line + "\r\n";
             await Gate.WaitAsync();
             try
             {

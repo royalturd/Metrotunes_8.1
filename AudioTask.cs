@@ -6,6 +6,7 @@ using Windows.ApplicationModel.Background;
 using Windows.Data.Json;
 using Windows.Media;
 using Windows.Media.Playback;
+using Windows.Networking.Connectivity;
 using Windows.Storage;
 using Windows.System;
 using Windows.System.Threading;
@@ -17,8 +18,9 @@ namespace MetroTunes.Audio
     /// The background audio process. It owns the queue position and looks songs up itself, so it goes
     /// on without the app. Windows gives it 25 MB, so replies are kept small.
     /// Talks to the app through LocalSettings:
-    ///   app to task: "cmd" = stamp|name|argument|seconds, answered by "ack" = stamp; "repeat"
-    ///   task to app: "index", "state" (loading, playing, paused, ended, failed), "pos", "beat", "cancelled"
+    ///   app to task: "cmd" = stamp|name|argument|seconds, answered by "ack" = stamp; "repeat"; "low_wifi", "hq_mobile"
+    ///   task to app: "index", "state" (loading, playing, paused, ended, failed), "pos", "beat", "cancelled",
+    ///     "history" (ids of the songs played, newest first), "stream" (what is playing, for the settings page)
     /// and the queue itself is queue.json.
     /// </summary>
     public sealed class AudioTask : IBackgroundTask
@@ -38,6 +40,10 @@ namespace MetroTunes.Audio
         private int _index, _turn, _failures, _beats;
         private double _from;      // seconds to start at, after the song has opened
         private string _visitor;
+        private string _nextId, _nextUrl;   // the next song, looked up while this one still plays
+        private StorageFile _nextFile;       // and downloaded, in low quality
+        private bool _preparing;
+        private int _files;
 
         public void Run(IBackgroundTaskInstance taskInstance)
         {
@@ -63,6 +69,7 @@ namespace MetroTunes.Audio
             p.MediaOpened += (s, e) =>
             {
                 _failures = 0;
+                Remember();
                 if (_from > 0 && _from < s.NaturalDuration.TotalSeconds - 2) s.Position = TimeSpan.FromSeconds(_from);
                 _from = 0;
                 Log.Write("opened " + s.NaturalDuration.ToString("mm\\:ss") + Memory());
@@ -93,6 +100,9 @@ namespace MetroTunes.Audio
             {
                 // Windows does this to the first start after an install. The app sees it and starts again.
                 Settings.Set("cancelled", DateTime.UtcNow.Ticks);
+                _turn++;   // whatever is being looked up is not to be played
+                if (_beat != null) _beat.Cancel();
+                _deferral.Complete();
                 return;
             }
             SavePosition();
@@ -105,7 +115,48 @@ namespace MetroTunes.Audio
         {
             Settings.Set("beat", DateTime.UtcNow.Ticks);
             if (Settings.Text("state") == "playing") SavePosition();
+            Prepare();
             if (_beats++ % 12 == 0) Log.Write("alive, " + BackgroundMediaPlayer.Current.CurrentState + " at " + BackgroundMediaPlayer.Current.Position.ToString("mm\\:ss") + Memory());
+        }
+
+        private const string Local = "local:";
+
+        private void Remember()
+        {
+            if (_index >= _queue.Count) return;
+            var ids = new List<string>(Settings.Text("history").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
+            var id = _queue[_index].Id;
+            ids.Remove(id);
+            ids.Insert(0, id);
+            // A setting holds 4000 characters; paths of phone songs are long.
+            while (ids.Count > 20 || (ids.Count > 1 && string.Join("\n", ids).Length > 3500)) ids.RemoveAt(ids.Count - 1);
+            Settings.Set("history", string.Join("\n", ids));
+        }
+
+        /// <summary>Looks the next song up shortly before this one ends, so it follows sooner.</summary>
+        private async void Prepare()
+        {
+            if (_preparing || Settings.Text("state") != "playing") return;
+            var p = BackgroundMediaPlayer.Current;
+            if (p.NaturalDuration <= TimeSpan.Zero || p.NaturalDuration - p.Position > TimeSpan.FromSeconds(40)) return;
+            var next = _index + 1;
+            if (next >= _queue.Count) { if (!Settings.Flag("repeat")) return; next = 0; }
+            if (next >= _queue.Count) return;
+            var id = _queue[next].Id;
+            if (id == _nextId || id.StartsWith(Local, StringComparison.Ordinal)) return;
+            _preparing = true;
+            try
+            {
+                var url = await LinkAsync(id);
+                if (url != null)
+                {
+                    _nextFile = IsLow(url) ? await DownloadAsync(url) : null;
+                    _nextUrl = url;
+                    _nextId = id;
+                }
+            }
+            catch (Exception ex) { Log.Write("next song not prepared: " + ex.Message); }
+            _preparing = false;
         }
 
         private static void SavePosition() { Settings.Set("pos", BackgroundMediaPlayer.Current.Position.TotalSeconds); }
@@ -202,13 +253,29 @@ namespace MetroTunes.Audio
             var failed = false;
             try
             {
-                var url = await LinkAsync(song.Id);
+                if (song.Id.StartsWith(Local, StringComparison.Ordinal))
+                {
+                    var file = await StorageFile.GetFileFromPathAsync(song.Id.Substring(Local.Length));
+                    if (turn != _turn) return;
+                    BackgroundMediaPlayer.Current.SetFileSource(file);
+                    Settings.Set("stream", "a file on this phone");
+                    Log.Write("song " + index + ", phone file to the player" + Memory());
+                    return;
+                }
+                var prepared = _nextId == song.Id;
+                var url = prepared ? _nextUrl : await LinkAsync(song.Id);
+                var saved = prepared ? _nextFile : null;
+                _nextId = _nextUrl = null;
+                _nextFile = null;
                 if (turn != _turn) return;
+                if (url != null && IsLow(url) && saved == null) { saved = await DownloadAsync(url); if (turn != _turn) return; }
                 if (url == null) failed = true;
                 else
                 {
-                    BackgroundMediaPlayer.Current.SetUriSource(new Uri(url));
-                    Log.Write("song " + index + " " + song.Id + " to the player" + Memory());
+                    if (saved != null) BackgroundMediaPlayer.Current.SetFileSource(saved);
+                    else BackgroundMediaPlayer.Current.SetUriSource(new Uri(url));
+                    Log.Write("song " + index + " " + song.Id + (prepared ? " (prepared)" : "") + " to the player" + Memory());
+                    Settings.Set("stream", IsLow(url) ? "aac, 48 kbps" : "aac, 128 kbps");
                 }
             }
             catch (Exception ex) { failed = true; Log.Write("lookup failed: 0x" + ex.HResult.ToString("X8") + " " + ex.Message); }
@@ -242,13 +309,17 @@ namespace MetroTunes.Audio
                     "{\"context\":{\"client\":{\"clientName\":\"VISIONOS\",\"clientVersion\":\"1.02\",\"deviceMake\":\"Apple\",\"deviceModel\":\"RealityDevice17,1\",\"osName\":\"visionOS\",\"osVersion\":\"26.5.23O471\",\"hl\":\"en\",\"gl\":\"US\",\"visitorData\":\""
                     + _visitor + "\"}},\"videoId\":\"" + id + "\",\"contentCheckOk\":true,\"racyCheckOk\":true}", true);
                 var status = reply.GetNamedObject("playabilityStatus").GetNamedString("status");
-                string url = null;
+                string url = null, low = null;
                 if (reply.ContainsKey("streamingData"))
                     foreach (var v in reply.GetNamedObject("streamingData").GetNamedArray("adaptiveFormats"))
                     {
                         var f = v.GetObject();
-                        if (f.ContainsKey("url") && (int)f.GetNamedNumber("itag") == 140) { url = f.GetNamedString("url"); break; }
+                        if (!f.ContainsKey("url")) continue;
+                        var itag = (int)f.GetNamedNumber("itag");
+                        if (itag == 140) url = f.GetNamedString("url");
+                        else if (itag == 139) low = f.GetNamedString("url");
                     }
+                if (url == null || (low != null && LowQuality())) url = low ?? url;
                 if (url == null)
                 {
                     Log.Write("no link for " + id + ": " + status);
@@ -270,6 +341,39 @@ namespace MetroTunes.Audio
                 _visitor = null;
             }
             return null;
+        }
+
+        private static bool IsLow(string url) { return url.Contains("itag=139"); }
+
+        /// <summary>
+        /// YouTube sends a song at about the speed it plays, which for the low quality one is too slow for
+        /// the player to start; asked for in pieces it comes at full speed. So: fetch it (about 2 MB), then play it.
+        /// </summary>
+        private async Task<StorageFile> DownloadAsync(string url)
+        {
+            const long piece = 256 * 1024;
+            var length = long.Parse(Regex.Match(url, "[?&]clen=([0-9]+)").Groups[1].Value);
+            var file = await ApplicationData.Current.TemporaryFolder.CreateFileAsync("low" + _files++ % 3 + ".m4a", CreationCollisionOption.ReplaceExisting);
+            var started = DateTime.UtcNow;
+            using (var to = await file.OpenAsync(FileAccessMode.ReadWrite))
+                for (long at = 0; at < length; at += piece)
+                    using (var req = new HttpRequestMessage(HttpMethod.Get, new Uri(url)))
+                    {
+                        req.Headers.TryAppendWithoutValidation("Range", "bytes=" + at + "-" + (Math.Min(at + piece, length) - 1));
+                        using (var res = await _http.SendRequestAsync(req, HttpCompletionOption.ResponseHeadersRead))
+                        {
+                            res.EnsureSuccessStatusCode();
+                            await res.Content.WriteToStreamAsync(to);
+                        }
+                    }
+            Log.Write("downloaded " + length / 1024 + " KB in " + (DateTime.UtcNow - started).TotalSeconds.ToString("0.0") + " s" + Memory());
+            return file;
+        }
+
+        private static bool LowQuality()
+        {
+            var net = NetworkInformation.GetInternetConnectionProfile();
+            return net != null && net.IsWwanConnectionProfile ? !Settings.Flag("hq_mobile") : Settings.Flag("low_wifi");
         }
 
         private async Task<JsonObject> PostAsync(string url, string body, bool player)
@@ -294,6 +398,11 @@ namespace MetroTunes.Audio
             }
         }
 
-        private static string Memory() { return ", " + MemoryManager.AppMemoryUsage / 1048576 + " of " + MemoryManager.AppMemoryUsageLimit / 1048576 + " MB"; }
+        /// <summary>For the log. MemoryManager can't be reached from every thread; that must not stop a song.</summary>
+        private static string Memory()
+        {
+            try { return ", " + MemoryManager.AppMemoryUsage / 1048576 + " of " + MemoryManager.AppMemoryUsageLimit / 1048576 + " MB"; }
+            catch (Exception) { return ""; }
+        }
     }
 }

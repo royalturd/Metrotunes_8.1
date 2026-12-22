@@ -3,3 +3,4 @@ obj/
 pkg/*.exe
 pkg/*.winmd
 pkg/resources.pri
+Core/GoogleClient.local.cs

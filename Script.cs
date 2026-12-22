@@ -16,6 +16,7 @@ namespace MetroTunes
     {
         private async void RunScript()
         {
+            new Windows.System.Display.DisplayRequest().RequestActive();   // the PC cannot reach a locked phone
             // The PC cannot close the app, so look for new steps all the time.
             while (true) { await RunStepsAsync(); await Task.Delay(1000); }
         }
@@ -42,6 +43,7 @@ namespace MetroTunes
                     else if (what == "result") PlayResult(_results[int.Parse(arg)]);
                     else if (what == "queue") PlayAt(int.Parse(arg), 0);
                     else if (what == "tab") Get<Pivot>("Tabs").SelectedIndex = int.Parse(arg);
+                    else if (what == "scroll") Get<GridView>("Mixes").ScrollIntoView(Get<GridView>("Mixes").Items[int.Parse(arg)]);
                     else if (what == "player") ShowPlayer(arg == "1");
                     else if (what == "pause") PlayPause();
                     else if (what == "next") Send("next", "", 0);
@@ -50,6 +52,18 @@ namespace MetroTunes
                     else if (what == "seek") SeekTo(double.Parse(arg));
                     else if (what == "volume") BackgroundMediaPlayer.Current.Volume = double.Parse(arg);
                     else if (what == "shot") await ShotAsync(arg);
+                    else if (what == "open") Slide(arg, true);
+                    else if (what == "close") Slide(arg, false);
+                    else if (what == "mix") OpenItem(_shelves[0].Items[int.Parse(arg)]);
+                    else if (what == "list") PlayList(_list, _list[int.Parse(arg)]);
+                    else if (what == "radio") PlayMe();
+                    else if (what == "liked") OpenLiked();
+                    else if (what == "phone") OpenPhone();
+                    else if (what == "lyrics") ToggleLyrics();
+                    else if (what == "signin") { Slide("SettingsPage", true); StartSignIn(); }
+                    else if (what == "like") Rate(arg);
+                    else if (what == "saver") Services.Screensaver.Show();
+                    else if (what == "set") Settings.Set(arg.Split('=')[0], bool.Parse(arg.Split('=')[1]));
                     else if (what == "exit") { await Task.Delay(500); Exit(); }
                     else if (what == "state")
                         Log.Write("  now " + Settings.Text("state") + ", index " + Settings.Int("index") + " of " + _queue.Count + ", " + (Playing == null ? "-" : Playing.Title) + ", "

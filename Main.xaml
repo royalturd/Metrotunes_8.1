@@ -21,19 +21,167 @@
             <Setter Property="Background" Value="#44000000" />
             <Setter Property="Foreground" Value="White" />
         </Style>
+        <Style x:Key="Tile" TargetType="Button">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="{StaticResource Accent}" />
+            <Setter Property="Margin" Value="0,0,9,9" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="{TemplateBinding Background}" Width="{TemplateBinding Width}" Height="{TemplateBinding Height}">
+                            <ContentPresenter />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Link" TargetType="Button">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent"><ContentPresenter Margin="0,8" /></Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="FontFamily" Value="Segoe WP SemiLight" />
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style x:Key="Head" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe WP SemiLight" />
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="Margin" Value="0,12,0,9" />
+        </Style>
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Accent}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="CharacterSpacing" Value="120" />
+            <Setter Property="Margin" Value="0,26,0,8" />
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Subtle}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <DataTemplate x:Key="SongRow">
+            <Grid Height="60" Margin="0,0,0,12" Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="60" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Background="#333333">
+                    <Image Source="{Binding Picture}" Stretch="UniformToFill" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="12,5,0,0">
+                    <TextBlock Text="{Binding Title}" Foreground="{Binding TitleBrush}" FontFamily="Segoe WP" FontWeight="Bold" FontSize="16" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Subtle}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="MixTile">
+            <Grid Width="TILE" Height="TILE" Margin="0,0,7,7" Background="#333333">
+                <Image Source="{Binding ThumbUrl}" Stretch="UniformToFill" />
+                <Grid VerticalAlignment="Bottom" Height="38" Background="#B3FF2E80">
+                    <TextBlock Text="{Binding Title}" FontFamily="Segoe WP Semibold" FontSize="13" LineHeight="15" LineStackingStrategy="BlockLineHeight"
+                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="31" Margin="6,0" VerticalAlignment="Center" />
+                </Grid>
+            </Grid>
+        </DataTemplate>
     </Grid.Resources>
+    <Grid.RowDefinitions>
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
 
     <Grid x:Name="Home">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
         <Pivot x:Name="Tabs" Title="METROTUNES">
             <Pivot.HeaderTemplate>
                 <DataTemplate>
                     <TextBlock Text="{Binding}" FontFamily="Segoe WP SemiLight" FontSize="42" />
                 </DataTemplate>
             </Pivot.HeaderTemplate>
+            <PivotItem Header="play" Margin="18,6,18,0">
+                <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                        <StackPanel>
+                            <Button x:Name="NowTile" Style="{StaticResource Tile}" Width="171" Height="171">
+                                <Grid>
+                                    <Image x:Name="NowArt" Stretch="UniformToFill" />
+                                    <Rectangle x:Name="NowShade" Fill="Black" Opacity="0.4" Visibility="Collapsed" />
+                                    <TextBlock x:Name="NowName" FontFamily="Segoe WP Semibold" FontSize="18" TextWrapping="Wrap" MaxHeight="51" Margin="9,9,9,0" VerticalAlignment="Top" />
+                                    <TextBlock x:Name="NowTime" FontFamily="Segoe WP Black" FontSize="60" Opacity="0.7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,6,-10" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="PlayMe" Style="{StaticResource Tile}" Width="126" Height="126" HorizontalAlignment="Right">
+                                <Grid>
+                                    <Viewbox Width="46" Height="46"><SymbolIcon Symbol="Play" /></Viewbox>
+                                    <TextBlock Text="play me" FontFamily="Segoe WP Semibold" FontSize="16" Margin="9,0,0,7" VerticalAlignment="Bottom" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="Recent2" Style="{StaticResource Tile}" Width="72" Height="72" HorizontalAlignment="Right" Background="#99FF2E80">
+                                <Image x:Name="Recent2Art" Stretch="UniformToFill" />
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Margin="0,18,0,0">
+                            <Button x:Name="Recent0" Style="{StaticResource Tile}" Width="72" Height="72" HorizontalAlignment="Left" Background="#99FF2E80">
+                                <Image x:Name="Recent0Art" Stretch="UniformToFill" />
+                            </Button>
+                            <Button x:Name="MixesTile" Style="{StaticResource Tile}" Width="126" Height="126" HorizontalAlignment="Left">
+                                <Grid>
+                                    <Viewbox Width="46" Height="46"><SymbolIcon Symbol="Audio" /></Viewbox>
+                                    <TextBlock Text="mixes" FontFamily="Segoe WP Semibold" FontSize="16" Margin="9,0,0,7" VerticalAlignment="Bottom" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="Recent1" Style="{StaticResource Tile}" Width="72" Height="72" HorizontalAlignment="Left" Background="#99FF2E80">
+                                <Image x:Name="Recent1Art" Stretch="UniformToFill" />
+                            </Button>
+                            <Button x:Name="MusicTile" Style="{StaticResource Tile}" Width="126" Height="126" HorizontalAlignment="Left">
+                                <Grid>
+                                    <Viewbox Width="46" Height="46"><SymbolIcon Symbol="Library" /></Viewbox>
+                                    <TextBlock Text="my music" FontFamily="Segoe WP Semibold" FontSize="16" Margin="9,0,0,7" VerticalAlignment="Bottom" />
+                                </Grid>
+                            </Button>
+                        </StackPanel>
+                        </StackPanel>
+                        <TextBlock Text="recently played" Style="{StaticResource Head}" />
+                        <TextBlock x:Name="RecentEmpty" Text="Songs you play show up here." Style="{StaticResource Note}" />
+                        <ListView x:Name="RecentSongs" SelectionMode="None" IsItemClickEnabled="True" ItemTemplate="{StaticResource SongRow}"
+                                  ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" />
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Header="mixes" Margin="18,6,18,0">
+                <Grid>
+                    <GridView x:Name="Mixes" SelectionMode="None" IsItemClickEnabled="True" ItemTemplate="{StaticResource MixTile}">
+                        <GridView.GroupStyle>
+                            <GroupStyle HidesIfEmpty="True">
+                                <GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Title}" FontFamily="Segoe WP SemiLight" FontSize="24" Foreground="White" /></DataTemplate></GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </GridView.GroupStyle>
+                    </GridView>
+                    <ProgressBar x:Name="MixesBusy" IsIndeterminate="True" VerticalAlignment="Top" Foreground="{StaticResource Accent}" Visibility="Collapsed" />
+                    <StackPanel x:Name="MixesError" Visibility="Collapsed">
+                        <TextBlock Text="Can't reach YouTube Music. Check your connection." FontSize="18" TextWrapping="Wrap" Foreground="{StaticResource Subtle}" />
+                        <Button x:Name="MixesRetry" Content="retry" Style="{StaticResource Link}" />
+                    </StackPanel>
+                </Grid>
+            </PivotItem>
+            <PivotItem Header="my music" Margin="18,6,18,0">
+                <ScrollViewer>
+                    <StackPanel>
+                        <Button x:Name="LikedLink" Content="liked songs" Style="{StaticResource Link}" />
+                        <Button x:Name="PhoneLink" Content="music on this phone" Style="{StaticResource Link}" />
+                        <TextBlock Text="playlists" Style="{StaticResource Head}" Foreground="{StaticResource Subtle}" />
+                        <TextBlock x:Name="PlaylistsNote" Style="{StaticResource Note}" />
+                        <StackPanel x:Name="Playlists" />
+                        <Button x:Name="SignInLink" Content="sign in" Style="{StaticResource Link}" Foreground="{StaticResource Accent}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
             <PivotItem Header="search" Margin="18,6,18,0">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -58,25 +206,7 @@
                             <StackPanel x:Name="RecentList" />
                         </StackPanel>
                     </ScrollViewer>
-                    <ListView x:Name="Results" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True" Visibility="Collapsed">
-                        <ListView.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Height="60" Margin="0,0,0,12" Background="Transparent">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="60" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Background="#333333">
-                                        <Image Source="{Binding Thumb}" Stretch="UniformToFill" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Margin="12,5,0,0">
-                                        <TextBlock Text="{Binding Title}" Foreground="{Binding TitleBrush}" FontFamily="Segoe WP" FontWeight="Bold" FontSize="16" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Subtle}" FontSize="14" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                    <ListView x:Name="Results" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True" ItemTemplate="{StaticResource SongRow}" Visibility="Collapsed" />
                     <ProgressBar x:Name="Busy" Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top" Foreground="{StaticResource Accent}" Visibility="Collapsed" />
                     <TextBlock x:Name="Message" Grid.Row="1" FontSize="18" TextWrapping="Wrap" Foreground="{StaticResource Subtle}" Visibility="Collapsed" />
                 </Grid>
@@ -105,44 +235,60 @@
                 </Grid>
             </PivotItem>
         </Pivot>
-
-        <Grid x:Name="Bar" Grid.Row="1" Height="62" Background="#1F1F1F" Visibility="Collapsed">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="58" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Border Margin="4,6,0,2" Background="#333333">
-                <Image x:Name="BarArt" Stretch="UniformToFill" />
-            </Border>
-            <StackPanel Grid.Column="1" Margin="12,3,6,0" VerticalAlignment="Center">
-                <TextBlock x:Name="BarTitle" FontFamily="Segoe WP Semibold" FontSize="15" TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="BarArtist" Foreground="{StaticResource Subtle}" FontSize="14" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,3,12,0">
-                <Button x:Name="BarPlay" Style="{StaticResource Round}" Width="38" Height="38" Margin="0,0,12,0">
-                    <SymbolIcon x:Name="BarPlayIcon" Symbol="Play" />
-                </Button>
-                <Button x:Name="BarNext" Style="{StaticResource Round}" Width="38" Height="38">
-                    <SymbolIcon Symbol="Next" />
-                </Button>
-            </StackPanel>
-            <Rectangle Grid.ColumnSpan="3" Height="3" VerticalAlignment="Top" Fill="{StaticResource Accent}" RenderTransformOrigin="0,0">
-                <Rectangle.RenderTransform><ScaleTransform x:Name="BarProgress" ScaleX="0" /></Rectangle.RenderTransform>
-            </Rectangle>
-        </Grid>
+        <Grid x:Name="Gear" Width="54" Height="48" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0" Background="Transparent"><SymbolIcon Symbol="Setting" /></Grid>
     </Grid>
 
-    <Grid x:Name="Player" Background="Black" Visibility="Collapsed">
-        <Grid.RenderTransform><TranslateTransform x:Name="PlayerSlide" /></Grid.RenderTransform>
+    <Grid x:Name="ListPage" Background="Black" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <StackPanel Margin="18,14,18,14">
+            <TextBlock Text="METROTUNES" FontFamily="Segoe WP Semibold" FontSize="13" />
+            <TextBlock x:Name="ListTitle" FontFamily="Segoe WP SemiLight" FontSize="38" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="ListNote" Style="{StaticResource Note}" />
+        </StackPanel>
+        <ListView x:Name="ListSongs" Grid.Row="1" Margin="18,0" SelectionMode="None" IsItemClickEnabled="True" ItemTemplate="{StaticResource SongRow}" />
+        <ProgressBar x:Name="ListBusy" Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top" Foreground="{StaticResource Accent}" Visibility="Collapsed" />
+    </Grid>
+
+    <Grid x:Name="Bar" Grid.Row="1" Height="62" Background="#1F1F1F" Visibility="Collapsed">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="58" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Border Margin="4,6,0,2" Background="#333333">
+            <Image x:Name="BarArt" Stretch="UniformToFill" />
+        </Border>
+        <StackPanel Grid.Column="1" Margin="12,3,6,0" VerticalAlignment="Center">
+            <TextBlock x:Name="BarTitle" FontFamily="Segoe WP Semibold" FontSize="15" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="BarArtist" Foreground="{StaticResource Subtle}" FontSize="14" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,3,12,0">
+            <Button x:Name="BarPlay" Style="{StaticResource Round}" Width="38" Height="38" Margin="0,0,12,0">
+                <SymbolIcon x:Name="BarPlayIcon" Symbol="Play" />
+            </Button>
+            <Button x:Name="BarNext" Style="{StaticResource Round}" Width="38" Height="38">
+                <SymbolIcon Symbol="Next" />
+            </Button>
+        </StackPanel>
+        <Rectangle Grid.ColumnSpan="3" Height="3" VerticalAlignment="Top" Fill="{StaticResource Accent}" RenderTransformOrigin="0,0">
+            <Rectangle.RenderTransform><ScaleTransform x:Name="BarProgress" ScaleX="0" /></Rectangle.RenderTransform>
+        </Rectangle>
+    </Grid>
+
+    <Grid x:Name="Player" Grid.RowSpan="2" Background="Black" Visibility="Collapsed">
         <Image x:Name="BackArt" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.45" />
         <Grid Height="45" VerticalAlignment="Top" Background="#80303030">
             <TextBlock Text="NOW PLAYING" FontFamily="Segoe WP SemiLight" FontSize="15" Margin="18,0" VerticalAlignment="Center" />
+        </Grid>
+        <Grid x:Name="LyricsPanel" Margin="18,57,70,320" Visibility="Collapsed">
+            <TextBlock x:Name="LyricsNote" Style="{StaticResource Note}" FontSize="16" Margin="0,9,0,0" />
+            <ScrollViewer x:Name="LyricsScroll" VerticalScrollBarVisibility="Hidden"><StackPanel x:Name="LyricsLines" /></ScrollViewer>
         </Grid>
         <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,66,12,0">
             <Button x:Name="ShowQueue" Style="{StaticResource Round}" Width="42" Height="42" Margin="0,0,0,16"><SymbolIcon Symbol="List" /></Button>
             <Button x:Name="Shuffle" Style="{StaticResource Round}" Width="42" Height="42" Margin="0,0,0,16"><SymbolIcon Symbol="Shuffle" /></Button>
             <Button x:Name="Repeat" Style="{StaticResource Round}" Width="42" Height="42"><SymbolIcon Symbol="RepeatAll" /></Button>
+            <Button x:Name="LyricsButton" Style="{StaticResource Round}" Width="42" Height="42" Margin="0,16,0,0"><SymbolIcon Symbol="AlignLeft" /></Button>
         </StackPanel>
         <StackPanel VerticalAlignment="Bottom" Margin="18,0,18,30">
             <Grid>
@@ -152,9 +298,13 @@
                 </Grid.ColumnDefinitions>
                 <Border Width="146" Height="146" Background="#333333"><Image x:Name="Art" Stretch="UniformToFill" /></Border>
                 <StackPanel Grid.Column="1" Margin="10,2,0,0">
-                    <TextBlock x:Name="Title" FontFamily="Segoe WP" FontWeight="Bold" FontSize="24" TextWrapping="Wrap" MaxHeight="90" TextTrimming="WordEllipsis" />
-                    <TextBlock x:Name="Artist" FontSize="15" TextWrapping="Wrap" MaxHeight="40" TextTrimming="WordEllipsis" />
-                    <TextBlock x:Name="Status" FontSize="14" Foreground="{StaticResource Accent}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                    <TextBlock x:Name="Title" FontFamily="Segoe WP" FontWeight="Bold" FontSize="24" TextWrapping="Wrap" MaxHeight="64" TextTrimming="WordEllipsis" />
+                    <TextBlock x:Name="Artist" FontSize="15" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="Status" FontSize="14" Foreground="{StaticResource Accent}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel x:Name="Thumbs" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="10,0,0,0">
+                    <Button x:Name="LikeButton" Style="{StaticResource Round}" Width="38" Height="38" Margin="0,0,26,0"><SymbolIcon Symbol="Like" /></Button>
+                    <Button x:Name="DislikeButton" Style="{StaticResource Round}" Width="38" Height="38"><SymbolIcon Symbol="Dislike" /></Button>
                 </StackPanel>
             </Grid>
             <Grid x:Name="Seek" Height="36" Background="Transparent" ManipulationMode="TranslateX">
@@ -171,5 +321,42 @@
                 <Button x:Name="Next" Style="{StaticResource Round}" Width="52" Height="52"><SymbolIcon Symbol="Next" /></Button>
             </StackPanel>
         </StackPanel>
+    </Grid>
+
+    <Grid x:Name="SettingsPage" Grid.RowSpan="2" Background="Black" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <StackPanel Margin="18,14,18,0">
+            <TextBlock Text="METROTUNES" FontFamily="Segoe WP Semibold" FontSize="13" />
+            <TextBlock Text="settings" FontFamily="Segoe WP SemiLight" FontSize="42" />
+        </StackPanel>
+        <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" VerticalScrollBarVisibility="Hidden">
+            <StackPanel Margin="18,0,18,30">
+                <TextBlock Text="ACCOUNT" Style="{StaticResource Section}" Margin="0,14,0,8" />
+                <TextBlock x:Name="AccountNote" Style="{StaticResource Note}" />
+                <StackPanel x:Name="ClientPanel" Visibility="Collapsed">
+                    <TextBox x:Name="ClientId" Header="client id" />
+                    <PasswordBox x:Name="ClientSecret" Header="client secret" />
+                    <Button x:Name="ClientSave" Content="save and sign in" Style="{StaticResource Link}" Foreground="{StaticResource Accent}" />
+                </StackPanel>
+                <StackPanel x:Name="CodePanel" Visibility="Collapsed">
+                    <Border Background="White" HorizontalAlignment="Left" Margin="0,12,0,0"><Image x:Name="QrImage" Stretch="Fill" /></Border>
+                    <TextBlock x:Name="CodeText" FontFamily="Segoe WP Semibold" FontSize="32" Margin="0,10,0,0" IsTextSelectionEnabled="True" />
+                    <TextBlock x:Name="CodeHint" Style="{StaticResource Note}" />
+                </StackPanel>
+                <Button x:Name="AccountButton" Style="{StaticResource Link}" Foreground="{StaticResource Accent}" />
+                <TextBlock Text="AUDIO" Style="{StaticResource Section}" />
+                <ToggleSwitch x:Name="WifiSwitch" Header="high quality on wi-fi" />
+                <ToggleSwitch x:Name="MobileSwitch" Header="high quality on mobile data" />
+                <TextBlock Style="{StaticResource Note}" Text="High quality is about 128 kbps, low about 48 kbps. The change applies from the next song." />
+                <TextBlock x:Name="StreamNote" Style="{StaticResource Note}" Margin="0,8,0,0" />
+                <TextBlock Text="PLAYER" Style="{StaticResource Section}" />
+                <ToggleSwitch x:Name="SaverSwitch" Header="screensaver" />
+                <Button x:Name="SaverDelay" Style="{StaticResource Link}" FontSize="18" />
+                <ToggleSwitch x:Name="SaverLyricsSwitch" Header="synced lyrics on the screensaver" />
+                <TextBlock Text="LOCAL MUSIC" Style="{StaticResource Section}" />
+                <ToggleSwitch x:Name="PhoneSwitch" Header="look for music on this phone" />
+                <TextBlock x:Name="VersionNote" Style="{StaticResource Note}" Margin="0,24,0,0" />
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Grid>

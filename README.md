@@ -4,12 +4,15 @@ A YouTube Music client for Windows Phone 8.1, in the style of MixRadio. The Wind
 
 ![Mockup](docs/mockup.png)
 
+- Home page with tiles, recently played, and mixes from YouTube Music
 - Search for songs; the results become the queue
 - Plays in the background and with the screen off
-- Shuffle, repeat, and moving through the song
-- No sign-in needed
+- Lyrics that follow the song
+- Music stored on the phone, with its covers
+- Sign in with a QR code for liked songs, playlists and thumbs up/down (optional, everything else works without it)
+- Screensaver, and a choice of audio quality for Wi-Fi and mobile data
 
-Not here yet: home page, lyrics, sign-in, music stored on the phone.
+Not here, unlike the Windows 10 Mobile version: crossfade, and the audio output page.
 
 ## Build
 
