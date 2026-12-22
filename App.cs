@@ -404,7 +404,8 @@ namespace MetroTunes
                 await Task.Delay(700);
                 if (mine != _command) return;
                 if (attempt < 4) continue;
-                // Seen on a Lumia 930: Windows cancelled every start, also after a restart of the phone, until another app had played.
+                // Seen on a Lumia 930 after an update or reinstall when this app was the last to play: Windows cancels
+                // every start, also after a restart of the phone, until another app has played. Silence from the app itself or shutting the player down first don't help.
                 Settings.Set("state", "failed");
                 _blocked = cancelled;
                 Refresh();

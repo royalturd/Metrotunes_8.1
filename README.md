@@ -31,4 +31,6 @@ Needs the Windows Phone 8.1 SDK and Visual Studio 2022 (only its C# compiler is 
 
 Then install `MetroTunes81.appx` on a developer-unlocked phone with the SDK's Application Deployment tool.
 
+If songs don't start after an update, play something in another music app for a moment; restarting the phone doesn't help. Windows Phone can block the sound of an app that was replaced while it was the last one to play. The first song after an install can take about ten seconds to start.
+
 `.\build.ps1 -Test` makes a build that the PC can drive for testing. It is not for sharing.
