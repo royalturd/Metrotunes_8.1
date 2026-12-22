@@ -28,7 +28,6 @@ These are mockups. The songs, artists and covers in them are made up.
 - [ ] Find a way around Windows blocking the sound after an update (see [Build](#build))
 - [ ] First release
 
-Not here, unlike the Windows 10 Mobile version: choosing the audio output, cover art on the lock screen, and pinning to start. Music files on the phone and low quality streams change songs without gapless or crossfade.
 
 ## Build
 
