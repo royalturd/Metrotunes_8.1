@@ -22,9 +22,13 @@ namespace MetroTunes
             ShowLyricsPanel();
         }
 
+        /// <summary>The lyrics are on the player's first page; asked for on another page, they are shown there.</summary>
+        private bool LyricsInView { get { return Settings.Flag("lyrics") && Get<FlipView>("PlayerPages").SelectedIndex == 0; } }
+
         private void ToggleLyrics()
         {
-            Settings.Set("lyrics", !Settings.Flag("lyrics"));
+            Settings.Set("lyrics", !LyricsInView);
+            Get<FlipView>("PlayerPages").SelectedIndex = 0;
             ShowLyricsPanel();
             if (Playing != null) LoadLyrics(Playing);
         }

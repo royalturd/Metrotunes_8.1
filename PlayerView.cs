@@ -24,7 +24,7 @@ namespace MetroTunes
         private void ShowPlayerMenu()
         {
             var song = Playing;
-            var all = new List<Choice> { new Choice(Settings.Flag("lyrics") ? "hide lyrics" : "lyrics", ToggleLyrics) };
+            var all = new List<Choice> { new Choice(LyricsInView ? "hide lyrics" : "show lyrics", ToggleLyrics) };
             if (song != null && !song.IsLocal) all.Add(new Choice("refresh mix", () => PlayRadio(song)));
             if (song != null) all.Add(new Choice("more from this artist", () => OpenArtistOf(song)));
             all.Add(new Choice("sleep timer" + (Settings.Long("sleep_at") != 0 ? ": on" : ""), ChooseSleep));
