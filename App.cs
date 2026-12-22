@@ -107,7 +107,7 @@ namespace MetroTunes
             Get<Button>("SettingsButton").Click += (s, e) => OpenSettings(false);
             Get<Button>("HelpButton").Click += async (s, e) => { await Launcher.LaunchUriAsync(new Uri("https://github.com/royalturd/Metrotunes_8.1")); };
             Get<Button>("Blur").Click += (s, e) => { Settings.Set("no_blur", !Settings.Flag("no_blur")); ShowSwitches(); ShowBack(); };
-            Get<Button>("Saver").Click += (s, e) => { Services.Screensaver.Enabled = !Services.Screensaver.Enabled; ShowSwitches(); };
+            WireSaver();
             Get<Button>("MoreFromArtist").Click += (s, e) => OpenArtistOf(Playing);
             Get<Button>("AboutAlbum").Click += (s, e) => { var song = Playing; if (song != null) OpenAlbumOf(song); };
             Get<Button>("Play").Click += (s, e) => PlayPause();

@@ -177,6 +177,7 @@
                         <TextBlock x:Name="Title" Style="{StaticResource B}" TextWrapping="Wrap" LineHeight="30" LineStackingStrategy="BlockLineHeight" MaxHeight="60" />
                         <TextBlock x:Name="Artist" Style="{StaticResource N}" />
                         <TextBlock x:Name="SleepNote" FontSize="14" Foreground="{StaticResource Accent}" Visibility="Collapsed" />
+                        <TextBlock x:Name="SaverNote" FontSize="14" TextWrapping="Wrap" Visibility="Collapsed" />
                         <TextBlock x:Name="Status" FontSize="14" Foreground="{StaticResource Accent}" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel x:Name="Thumbs" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="10,0,0,0">

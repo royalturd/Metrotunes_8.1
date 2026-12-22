@@ -73,7 +73,8 @@ namespace MetroTunes
                     else if (what == "lyrics") ToggleLyrics();
                     else if (what == "signin") { OpenSettings(false); StartSignIn(); }
                     else if (what == "like") Rate(arg);
-                    else if (what == "saver") Services.Screensaver.Show();
+                    else if (what == "saver") PreviewSaver();
+                    else if (what == "saverswitch") SwitchSaver();
                     else if (what == "set") Settings.Set(arg.Split('=')[0], bool.Parse(arg.Split('=')[1]));
                     else if (what == "number") Settings.Set(arg.Split('=')[0], int.Parse(arg.Split('=')[1]));
                     else if (what == "exit") { await Task.Delay(500); Exit(); }

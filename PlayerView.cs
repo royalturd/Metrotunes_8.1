@@ -34,6 +34,42 @@ namespace MetroTunes
             ShowMenu(all.ToArray());
         }
 
+        // ---- the screensaver button: a tap turns it on or off, holding it shows it at once
+
+        private bool _heldSaver;   // a hold can end in a click too; that one must not switch
+        private int _saverNote;
+
+        private void WireSaver()
+        {
+            var button = Get<Button>("Saver");
+            button.AddHandler(UIElement.PointerPressedEvent, new Windows.UI.Xaml.Input.PointerEventHandler((s, e) => _heldSaver = false), true);
+            button.Click += (s, e) => { if (!_heldSaver) SwitchSaver(); };
+            button.Holding += (s, e) => { if (e.HoldingState == Windows.UI.Input.HoldingState.Started) { _heldSaver = true; PreviewSaver(); } };
+        }
+
+        private void SwitchSaver()
+        {
+            Screensaver.Enabled = !Screensaver.Enabled;
+            ShowSwitches();
+            NoteSaver(Screensaver.Enabled ? "screensaver on, after " + Screensaver.DelayText(Screensaver.IdleDelay) + ". hold to see it now." : "screensaver off");
+        }
+
+        private void PreviewSaver()
+        {
+            if (!Screensaver.Enabled) { Screensaver.Enabled = true; ShowSwitches(); }
+            if (Player.Instance.IsPlaying) Screensaver.Show(); else NoteSaver("the screensaver shows while a song plays.");
+        }
+
+        /// <summary>Says for a few seconds, under the song's name, what the button did.</summary>
+        private async void NoteSaver(string text)
+        {
+            var mine = ++_saverNote;
+            Get<TextBlock>("SaverNote").Text = text;
+            Show("SaverNote", true);
+            await Task.Delay(4000);
+            if (mine == _saverNote) Show("SaverNote", false);
+        }
+
         private void ChooseDelay()
         {
             ShowMenu(Screensaver.DelayChoices.Select(d => TimeSpan.FromSeconds(d)).Select(d => new Choice(Screensaver.DelayText(d), () => Screensaver.IdleDelay = d, d == Screensaver.IdleDelay)).ToArray());
