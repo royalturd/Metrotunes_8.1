@@ -329,6 +329,7 @@ namespace MetroTunes
             Get<Button>("Repeat").Background = Settings.Flag("repeat") ? Accent : Dim;
             Get<Button>("Blur").Background = Settings.Flag("no_blur") ? Dim : Accent;
             Get<Button>("Saver").Background = Services.Screensaver.Enabled ? Accent : Dim;
+            Get<Button>("LyricsButton").Background = Settings.Flag("lyrics") ? Accent : Dim;
         }
 
         // ---- playing

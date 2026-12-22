@@ -168,7 +168,8 @@
                     <Button x:Name="Shuffle" Style="{StaticResource Round}" Width="42" Height="42" Margin="0,0,0,18">[icon shuffle 22]</Button>
                     <Button x:Name="Repeat" Style="{StaticResource Round}" Width="42" Height="42" Margin="0,0,0,18">[icon repeat 22]</Button>
                     <Button x:Name="Blur" Style="{StaticResource Round}" Width="42" Height="42" Margin="0,0,0,18">[icon blur 22]</Button>
-                    <Button x:Name="Saver" Style="{StaticResource Round}" Width="42" Height="42">[icon screen 22]</Button>
+                    <Button x:Name="Saver" Style="{StaticResource Round}" Width="42" Height="42" Margin="0,0,0,18">[icon screen 22]</Button>
+                    <Button x:Name="LyricsButton" Style="{StaticResource Round}" Width="42" Height="42">[icon lyrics 22]</Button>
                 </StackPanel>
                 <Grid VerticalAlignment="Bottom" Margin="19,0,12,14">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="162" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>

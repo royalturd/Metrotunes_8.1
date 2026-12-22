@@ -19,6 +19,7 @@ namespace MetroTunes
         private void WireLyrics()
         {
             _lyricTimer.Tick += (s, e) => MarkLyric();
+            Get<Button>("LyricsButton").Click += (s, e) => ToggleLyrics();
             ShowLyricsPanel();
         }
 
@@ -29,6 +30,7 @@ namespace MetroTunes
         {
             Settings.Set("lyrics", !LyricsInView);
             Get<FlipView>("PlayerPages").SelectedIndex = 0;
+            ShowSwitches();
             ShowLyricsPanel();
             if (Playing != null) LoadLyrics(Playing);
         }
