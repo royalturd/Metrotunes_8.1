@@ -1,0 +1,5 @@
+obj/
+*.appx
+pkg/*.exe
+pkg/*.winmd
+pkg/resources.pri

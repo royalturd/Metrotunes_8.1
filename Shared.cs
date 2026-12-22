@@ -1,0 +1,46 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Windows.Storage;
+
+namespace MetroTunes
+{
+    /// <summary>LocalSettings, which the app and the audio task share. Compiled into both.</summary>
+    internal static class Settings
+    {
+        private static object Get(string key) { return ApplicationData.Current.LocalSettings.Values[key]; }
+        public static void Set(string key, object value) { ApplicationData.Current.LocalSettings.Values[key] = value; }
+        public static string Text(string key) { return Get(key) as string ?? ""; }
+        public static int Int(string key) { var v = Get(key); return v is int ? (int)v : 0; }
+        public static long Long(string key) { var v = Get(key); return v is long ? (long)v : 0; }
+        public static double Number(string key) { var v = Get(key); return v is double ? (double)v : 0; }
+        public static bool Flag(string key) { var v = Get(key); return v is bool && (bool)v; }
+    }
+
+    /// <summary>A small log file per process, started afresh when it gets big.</summary>
+    internal static class Log
+    {
+#if TASK
+        private const string Name = "task.txt";
+#else
+        private const string Name = "app.txt";
+#endif
+        private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
+        private static int _lines;
+
+        public static void Write(string line) { var ignored = WriteAsync(DateTime.Now.ToString("HH:mm:ss") + "  " + line + "\r\n"); }
+
+        private static async Task WriteAsync(string line)
+        {
+            await Gate.WaitAsync();
+            try
+            {
+                var file = await ApplicationData.Current.LocalFolder.CreateFileAsync(Name, CreationCollisionOption.OpenIfExists);
+                if (_lines++ % 200 == 0 && (await file.GetBasicPropertiesAsync()).Size > 200000) await FileIO.WriteTextAsync(file, line);
+                else await FileIO.AppendTextAsync(file, line);
+            }
+            catch (Exception) { }
+            finally { Gate.Release(); }
+        }
+    }
+}

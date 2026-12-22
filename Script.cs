@@ -1,0 +1,78 @@
+#if TEST
+using System;
+using System.Linq;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading.Tasks;
+using Windows.Graphics.Imaging;
+using Windows.Media.Playback;
+using Windows.Storage;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media.Imaging;
+
+namespace MetroTunes
+{
+    /// <summary>Test builds only: runs the steps in LocalFolder\script.txt, so the PC can test the app.</summary>
+    public sealed partial class App
+    {
+        private async void RunScript()
+        {
+            // The PC cannot close the app, so look for new steps all the time.
+            while (true) { await RunStepsAsync(); await Task.Delay(1000); }
+        }
+
+        private async Task RunStepsAsync()
+        {
+            string[] steps;
+            try
+            {
+                var file = await ApplicationData.Current.LocalFolder.GetFileAsync("script.txt");
+                steps = (await FileIO.ReadTextAsync(file)).Split('\n').Select(l => l.Trim()).Where(l => l != "").ToArray();
+                await file.DeleteAsync();
+            }
+            catch (Exception) { return; }
+            foreach (var step in steps)
+            {
+                var at = step.IndexOf(' ');
+                string what = at < 0 ? step : step.Substring(0, at), arg = at < 0 ? "" : step.Substring(at + 1);
+                Log.Write("test: " + step);
+                try
+                {
+                    if (what == "wait") await Task.Delay((int)(double.Parse(arg) * 1000));
+                    else if (what == "search") StartSearch(arg);
+                    else if (what == "result") PlayResult(_results[int.Parse(arg)]);
+                    else if (what == "queue") PlayAt(int.Parse(arg), 0);
+                    else if (what == "tab") Get<Pivot>("Tabs").SelectedIndex = int.Parse(arg);
+                    else if (what == "player") ShowPlayer(arg == "1");
+                    else if (what == "pause") PlayPause();
+                    else if (what == "next") Send("next", "", 0);
+                    else if (what == "previous") Send("previous", "", 0);
+                    else if (what == "shuffle") Shuffle();
+                    else if (what == "seek") SeekTo(double.Parse(arg));
+                    else if (what == "volume") BackgroundMediaPlayer.Current.Volume = double.Parse(arg);
+                    else if (what == "shot") await ShotAsync(arg);
+                    else if (what == "exit") { await Task.Delay(500); Exit(); }
+                    else if (what == "state")
+                        Log.Write("  now " + Settings.Text("state") + ", index " + Settings.Int("index") + " of " + _queue.Count + ", " + (Playing == null ? "-" : Playing.Title) + ", "
+                            + Get<TextBlock>("Elapsed").Text + "/" + Get<TextBlock>("Length").Text + ", player " + BackgroundMediaPlayer.Current.CurrentState);
+                }
+                catch (Exception ex) { Log.Write("test step failed: " + ex.Message); }
+            }
+            Log.Write("test: done");
+        }
+
+        private async Task ShotAsync(string name)
+        {
+            var picture = new RenderTargetBitmap();
+            await picture.RenderAsync(_root);
+            var pixels = await picture.GetPixelsAsync();
+            var file = await ApplicationData.Current.LocalFolder.CreateFileAsync(name + ".png", CreationCollisionOption.ReplaceExisting);
+            using (var stream = await file.OpenAsync(FileAccessMode.ReadWrite))
+            {
+                var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+                encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)picture.PixelWidth, (uint)picture.PixelHeight, 96, 96, pixels.ToArray());
+                await encoder.FlushAsync();
+            }
+        }
+    }
+}
+#endif
