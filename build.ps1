@@ -11,13 +11,18 @@ function Assert-Tool($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($L
 New-Item obj -ItemType Directory -Force | Out-Null
 $out = if ($Test) { 'MetroTunes81-test.appx' } else { 'MetroTunes81.appx' }
 $common = @('/nologo','/noconfig','/nostdlib+','/optimize+','/langversion:7.3','/platform:anycpu') + ($refs | % { "/reference:$_" })
-$sources = @(Get-ChildItem *.cs | ? Name -ne 'AudioTask.cs' | % Name) + @(Get-ChildItem Core\*.cs | ? { -not ($Public -and $_.Name -like '*.local.cs') } | % { "Core\$($_.Name)" })
+$sources = @(Get-ChildItem *.cs | ? Name -notin 'AudioTask.cs','Joined.cs' | % Name) + @(Get-ChildItem Core\*.cs | ? { -not ($Public -and $_.Name -like '*.local.cs') } | % { "Core\$($_.Name)" })
 $define = if ($Test) { @('/define:TEST') } else { @() }
-& $csc $common /define:TASK /target:winmdobj /out:obj\MetroTunes.Audio.winmdobj AudioTask.cs Shared.cs; Assert-Tool csc
+& $csc $common /define:TASK /target:winmdobj $define /out:obj\MetroTunes.Audio.winmdobj AudioTask.cs Joined.cs Shared.cs; Assert-Tool csc
 & $exp ($refs | % { "/reference:$_" }) /out:pkg\MetroTunes.Audio.winmd obj\MetroTunes.Audio.winmdobj; Assert-Tool winmdexp
-& $csc $common $define /target:appcontainerexe '/resource:Main.xaml,Main.xaml' /out:pkg\MetroTunes81.exe $sources; Assert-Tool csc
+& $csc $common $define /target:appcontainerexe (Get-ChildItem Pages\*.xaml | % { "/resource:Pages\$($_.Name),$($_.Name)" }) /out:pkg\MetroTunes81.exe $sources; Assert-Tool csc
 Remove-Item pkg\resources.pri -ErrorAction SilentlyContinue
 & "$kit\makepri.exe" createconfig /cf obj\pri.xml /dq en-US /o | Out-Null; Assert-Tool makepri
 & "$kit\makepri.exe" new /pr pkg /cf obj\pri.xml /mn pkg\AppxManifest.xml /of pkg\resources.pri /o | Out-Null; Assert-Tool makepri
-& "$kit\makeappx.exe" pack /l /o /h SHA256 /d pkg /p $out | Out-Null; Assert-Tool makeappx
+# The phone only updates to a higher version, so builds that aren't for sharing get the days since 1 December 2026 and the minute of the day.
+$manifest = "$PWD\pkg\AppxManifest.xml"; $kept = [IO.File]::ReadAllText($manifest)
+try {
+    if (-not $Public) { $now = Get-Date; [IO.File]::WriteAllText($manifest, ($kept -replace '(<Identity [^>]*Version="\d+\.\d+\.)\d+\.\d+', ('${1}' + ($now.Date - [datetime]'2026-12-01').Days + '.' + [int][math]::Floor($now.TimeOfDay.TotalMinutes)))) }
+    & "$kit\makeappx.exe" pack /l /o /h SHA256 /d pkg /p $out | Out-Null; Assert-Tool makeappx
+} finally { [IO.File]::WriteAllText($manifest, $kept) }
 "built $out"

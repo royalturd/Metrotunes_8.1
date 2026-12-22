@@ -1,0 +1,21 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="Black">
+    <Grid.RowDefinitions><RowDefinition Height="50" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <Image x:Name="Back" Grid.RowSpan="2" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.3" />
+    [top ]
+    <Pivot x:Name="Tabs" Grid.Row="1" Margin="0,-24,0,0" HeaderTemplate="{StaticResource TabHeader}">
+        <PivotItem Header="about" Margin="19,0,19,0">
+            <StackPanel>
+                <Border Width="172" Height="172" HorizontalAlignment="Left" Background="{StaticResource Accent}"><Image x:Name="Cover" Stretch="UniformToFill" /></Border>
+                <Button x:Name="Radio" Content="start radio" Style="{StaticResource Link}" Margin="0,16,0,0" />
+                <Button x:Name="ShuffleTop" Content="shuffle top songs" Style="{StaticResource Link}" />
+                <TextBlock x:Name="Note" Style="{StaticResource Note}" Margin="0,12,0,0" />
+            </StackPanel>
+        </PivotItem>
+        <PivotItem Header="top songs" Margin="19,0,19,0">
+            <ListView x:Name="TopSongs" Style="{StaticResource Rows}" ItemTemplate="{StaticResource Row100}" />
+        </PivotItem>
+    </Pivot>
+    <ProgressBar x:Name="Busy" Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top" />
+</Grid>

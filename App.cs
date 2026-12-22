@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using MetroTunes.Core;
 using Windows.ApplicationModel.Activation;
+using Windows.ApplicationModel.Background;
 using Windows.Data.Json;
 using Windows.Foundation.Collections;
 using Windows.Media.Playback;
@@ -23,18 +24,20 @@ using Windows.UI.Xaml.Media.Imaging;
 
 namespace MetroTunes
 {
-    /// <summary>The whole app: search and queue in a pivot, with the player sliding over them.</summary>
+    /// <summary>Start-up, search, the queue, and playing. The pages are in Pages\*.xaml.</summary>
     public sealed partial class App : Application
     {
         private static readonly Brush Accent = new SolidColorBrush(Color.FromArgb(255, 255, 46, 128)), Dim = new SolidColorBrush(Color.FromArgb(68, 0, 0, 0));
 
         private FrameworkElement _root;
         private DispatcherTimer _timer;
-        private List<Song> _queue = new List<Song>(), _results = new List<Song>();
+        private List<Song> _queue = new List<Song>();
+        private List<Item> _found = new List<Item>();
+        private Heads _resultHeads;
         private string _shown;          // id of the song the bars show
         private int _searches;
         private long _command, _visibleSince, _cancelSeen = Settings.Long("cancelled");
-        private bool _seeking, _sending;
+        private bool _seeking, _sending, _blocked;
         private double _seekTo;
 
         public static void Main(string[] args) { Application.Start(p => new App()); }
@@ -45,8 +48,6 @@ namespace MetroTunes
             UnhandledException += (s, e) => { Log.Write("CRASH " + e.Message + " " + (e.Exception == null ? "" : e.Exception.ToString())); };
         }
 
-        private T Get<T>(string name) where T : class { return _root.FindName(name) as T; }
-
         protected override async void OnLaunched(LaunchActivatedEventArgs e)
         {
             if (Window.Current.Content != null) { Window.Current.Activate(); return; }
@@ -54,21 +55,21 @@ namespace MetroTunes
             Resources["MixAccentBrush"] = Accent;
             foreach (var f in new[] { "Normal:Segoe WP", "Light:Segoe WP Light", "SemiLight:Segoe WP SemiLight", "SemiBold:Segoe WP Semibold", "Bold:Segoe WP Bold", "Black:Segoe WP Black" })
                 Resources["Font" + f.Split(':')[0]] = new FontFamily(f.Split(':')[1]);
-            using (var reader = new StreamReader(typeof(App).GetTypeInfo().Assembly.GetManifestResourceStream("Main.xaml")))
+            var problem = "";
+            try
             {
-                // Three tiles across, whatever the phone's width.
-                var tile = (int)((Window.Current.Bounds.Width - 36) / 3) - 8;
-                var problem = "";
-                try { _root = (FrameworkElement)XamlReader.Load(reader.ReadToEnd().Replace("\"TILE\"", "\"" + tile + "\"")); }
-                catch (Exception ex) { problem = ex.Message; }
-                if (problem != "") { await Log.WriteAsync("Main.xaml: " + problem); Exit(); return; }
+                Resources.MergedDictionaries.Add((ResourceDictionary)LoadXaml("Styles"));
+                _root = (FrameworkElement)LoadXaml("Main");
             }
+            catch (Exception ex) { problem = ex.Message; }
+            if (problem != "") { await Log.WriteAsync("page: " + problem); Exit(); return; }
             Window.Current.Content = _root;
             Wire();
             ShowRecent();
             var hiding = Windows.UI.ViewManagement.StatusBar.GetForCurrentView().HideAsync();   // clock and signal: more room for the app
             Window.Current.Activate();
             _visibleSince = DateTime.UtcNow.Ticks;
+            await AllowBackgroundAsync();
             await LoadQueueAsync();
             await LoadRecentAsync();
             _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -79,9 +80,27 @@ namespace MetroTunes
             Services.Screensaver.Init(_root);
             LoadMixes();
             LoadPhoneMusic();
+            StartTiles();
 #if TEST
             RunScript();
 #endif
+        }
+
+        /// <summary>Windows Phone wants its permission for background work renewed after each update of the app.</summary>
+        private static async Task AllowBackgroundAsync()
+        {
+            try
+            {
+                var v = Windows.ApplicationModel.Package.Current.Id.Version;
+                var version = v.Major + "." + v.Minor + "." + v.Build + "." + v.Revision;
+                var before = BackgroundExecutionManager.GetAccessStatus();
+                if (Settings.Text("allowed") != version) BackgroundExecutionManager.RemoveAccess();
+                var now = await BackgroundExecutionManager.RequestAccessAsync();
+                Settings.Set("allowed", version);
+                Log.Write("version " + version + ", background " + before + " > " + now + ", battery " + Windows.Phone.Devices.Power.Battery.GetDefault().RemainingChargePercent + "%, saver "
+                    + Windows.Phone.System.Power.PowerManager.PowerSavingMode + (Windows.Phone.System.Power.PowerManager.PowerSavingModeEnabled ? " enabled" : ""));
+            }
+            catch (Exception ex) { Log.Write("background access: 0x" + ex.HResult.ToString("X8") + " " + ex.Message); }
         }
 
         private void Wire()
@@ -90,21 +109,32 @@ namespace MetroTunes
             query.InputScope = new InputScope();
             query.InputScope.Names.Add(new InputScopeName { NameValue = InputScopeNameValue.Search });
             query.KeyUp += (s, e) => { if (e.Key == VirtualKey.Enter) { e.Handled = true; StartSearch(query.Text); } };
-            query.TextChanged += (s, e) => { if (query.Text == "") ShowRecent(); };
+            query.TextChanged += (s, e) => { if (query.Text == "") ShowRecent(); else if (query.FocusState != FocusState.Unfocused) Suggest(query.Text); };
             Get<Grid>("Go").Tapped += (s, e) => StartSearch(query.Text);
-            Get<ListView>("Results").ItemClick += (s, e) => PlayResult((Song)e.ClickedItem);
+            foreach (var list in new[] { "MusicResults", "MixResults" }) Get<ListView>(list).ItemClick += (s, e) => OpenItem(((Row)e.ClickedItem).Item);
+            _resultHeads = MakeHeads("ResultHeads", new[] { "music", "mixes" }, new[] { "MusicResults", "MixResults" });
+            Show("MusicResults", false);
             Get<ListView>("Queue").ItemClick += (s, e) => PlayAt(_queue.IndexOf((Song)e.ClickedItem), 0);
 
-            Get<Grid>("Bar").Tapped += (s, e) => { if (!e.Handled) ShowPlayer(true); };
-            Get<Button>("BarPlay").Tapped += (s, e) => { e.Handled = true; PlayPause(); };
-            Get<Button>("BarNext").Tapped += (s, e) => { e.Handled = true; Send("next", "", 0); };
+            WireTop(_root);
+            Get<Grid>("TopHome").Opacity = 0.35;   // already there
+            Get<Grid>("Menu").Tapped += (s, e) => HideMenu();
+            Get<Grid>("HomeMenu").Tapped += (s, e) => ShowMenu(new Choice("sleep timer", ChooseSleep), new Choice("audio settings", () => OpenSettings(true)), new Choice("audio info", OpenInfo));
+            Get<Grid>("PlayerMenu").Tapped += (s, e) => ShowPlayerMenu();
+            Get<Button>("SettingsButton").Click += (s, e) => OpenSettings(false);
+            Get<Button>("HelpButton").Click += async (s, e) => { await Launcher.LaunchUriAsync(new Uri("https://github.com/royalturd/Metrotunes_8.1")); };
+            Get<Button>("Blur").Click += (s, e) => { Settings.Set("no_blur", !Settings.Flag("no_blur")); ShowSwitches(); ShowBack(); };
+            Get<Button>("Saver").Click += (s, e) => { Services.Screensaver.Enabled = !Services.Screensaver.Enabled; ShowSwitches(); };
+            Get<Button>("MoreFromArtist").Click += (s, e) => OpenArtistOf(Playing);
+            Get<Button>("AboutAlbum").Click += (s, e) => { var song = Playing; if (song != null) OpenAlbumOf(song); };
             Get<Button>("Play").Click += (s, e) => PlayPause();
             Get<Button>("Next").Click += (s, e) => Send("next", "", 0);
             Get<Button>("Prev").Click += (s, e) => Send("previous", "", 0);
-            Get<Button>("ShowQueue").Click += (s, e) => { Get<Pivot>("Tabs").SelectedIndex = 4; Slide("ListPage", false); ShowPlayer(false); };
             Get<Button>("Shuffle").Click += (s, e) => Shuffle();
             Get<Button>("Repeat").Click += (s, e) => { Settings.Set("repeat", !Settings.Flag("repeat")); ShowSwitches(); };
             ShowSwitches();
+            var pages = Get<FlipView>("PlayerPages");
+            pages.SelectionChanged += (s, e) => { if (pages.SelectedIndex == 2 && Playing != null) Get<ListView>("Queue").ScrollIntoView(Playing, ScrollIntoViewAlignment.Leading); };
             WireHome();
             WireLyrics();
             WireSettings();
@@ -119,16 +149,15 @@ namespace MetroTunes
             {
                 e.Handled = true;
                 if (Services.Screensaver.Dismiss()) return;
-                foreach (var layer in new[] { "SettingsPage", "Player", "ListPage" })
-                    if (IsShown(layer)) { Slide(layer, false); if (layer == "SettingsPage") CancelSignIn(); return; }
+                if (GoBack()) return;
                 e.Handled = false;
-                if (Get<Pivot>("Tabs").SelectedIndex != 3) return;
-                if (Get<ListView>("Results").Visibility == Visibility.Visible) { e.Handled = true; query.Text = ""; ShowRecent(); }
+                if (Get<Pivot>("Tabs").SelectedIndex != 4) return;
+                if (query.Text != "") { e.Handled = true; query.Text = ""; ShowRecent(); }
             };
             Window.Current.VisibilityChanged += (s, e) =>
             {
                 if (_timer == null) return;
-                if (e.Visible) { _visibleSince = DateTime.UtcNow.Ticks; _timer.Start(); Refresh(); } else _timer.Stop();
+                if (e.Visible) { _visibleSince = DateTime.UtcNow.Ticks; _timer.Start(); _tileTimer.Start(); Refresh(); } else { _timer.Stop(); _tileTimer.Stop(); }
             };
         }
 
@@ -139,16 +168,39 @@ namespace MetroTunes
         private void ShowRecent()
         {
             _searches++;   // a search still running must not cover this
+            FillWords(RecentSearches());
+            var list = Get<StackPanel>("RecentList");
+            Show("RecentTitle", list.Children.Count > 0);
+            Get<TextBlock>("RecentTitle").Text = "recent searches";
+            Show("Recent", true); Show("ResultHeads", false); Show("MusicResults", false); Show("MixResults", false); Show("Busy", false); Show("Message", false);
+        }
+
+        /// <summary>What YouTube Music would complete the words to, once the typing pauses.</summary>
+        private async void Suggest(string text)
+        {
+            var turn = ++_searches;
+            if (text.Trim().Length < 2) return;
+            await Task.Delay(300);
+            if (turn != _searches) return;
+            List<string> found;
+            try { found = await Music.SuggestAsync(text); }
+            catch (Exception) { return; }   // the search itself still works
+            if (turn != _searches || found == null || found.Count == 0) return;
+            FillWords(found);
+            Show("RecentTitle", false);
+            Show("Recent", true); Show("ResultHeads", false); Show("MusicResults", false); Show("MixResults", false); Show("Message", false);
+        }
+
+        private void FillWords(IEnumerable<string> words)
+        {
             var list = Get<StackPanel>("RecentList");
             list.Children.Clear();
-            foreach (var text in RecentSearches())
+            foreach (var text in words)
             {
-                var row = new Border { Background = new SolidColorBrush(Colors.Transparent), Padding = new Thickness(0, 9, 0, 9), Child = new TextBlock { Text = text, FontSize = 18, TextTrimming = TextTrimming.CharacterEllipsis } };
+                var row = new Border { Background = new SolidColorBrush(Colors.Transparent), Padding = new Thickness(0, 4, 0, 10), Child = new TextBlock { Text = text, Style = (Style)Resources["L"] } };
                 row.Tapped += (s, e) => StartSearch(text);
                 list.Children.Add(row);
             }
-            Show("RecentTitle", list.Children.Count > 0);
-            Show("Recent", true); Show("Results", false); Show("Busy", false); Show("Message", false);
         }
 
         private void Show(string name, bool visible) { Get<FrameworkElement>(name).Visibility = visible ? Visibility.Visible : Visibility.Collapsed; }
@@ -161,28 +213,43 @@ namespace MetroTunes
             var box = Get<TextBox>("Query");
             if (box.Text != text) box.Text = text;
             Get<Pivot>("Tabs").Focus(FocusState.Programmatic);   // closes the keyboard
-            Show("Recent", false); Show("Results", false); Show("Message", false); Show("Busy", true);
+            Show("Recent", false); Show("ResultHeads", false); Show("MusicResults", false); Show("MixResults", false); Show("Message", false); Show("Busy", true);
             var recent = RecentSearches();
             recent.RemoveAll(r => string.Equals(r, text, StringComparison.OrdinalIgnoreCase));
             recent.Insert(0, text);
             Settings.Set("recent", string.Join("\n", recent.Take(8)));
 
-            List<Song> found = null;
-            try { found = (await Music.SearchAsync(text, SearchFilter.Songs)).Where(i => i.Track != null).Select(i => Song.From(i.Track)).ToList(); }
+            List<Item> found = null, lists = null;
+            try
+            {
+                var mixes = Music.SearchAsync(text, SearchFilter.Playlists);
+                found = await Music.SearchAsync(text, SearchFilter.All);
+                try { lists = await mixes; } catch (Exception ex) { Log.Write("mixes not found: " + ex.Message); }
+            }
             catch (Exception ex) { Log.Write("search failed: 0x" + ex.HResult.ToString("X8") + " " + ex.Message); }
             if (turn != _searches) return;
             Show("Busy", false);
             if (found == null || found.Count == 0)
             {
-                Get<TextBlock>("Message").Text = found == null ? "Can't reach YouTube Music. Check your connection and search again." : "No songs found.";
+                Get<TextBlock>("Message").Text = found == null ? "can't reach youtube music. check your connection and search again." : "nothing found.";
                 Show("Message", true);
                 return;
             }
-            Log.Write("search: " + found.Count + " songs");
-            _results = found;
-            Mark();
-            Get<ListView>("Results").ItemsSource = found;
-            Show("Results", true);
+            if (lists == null || lists.Count == 0) lists = found.Where(i => i.Kind == ItemKind.Playlist).ToList();
+            found = found.Where(i => i.Kind != ItemKind.Playlist).ToList();
+            Log.Write("search: " + found.Count + " results, " + lists.Count + " mixes");
+            _found = found;
+            Get<ListView>("MusicResults").ItemsSource = found.Select(i => new Row(i, i.Title, KindOf(i))).ToList();
+            Get<ListView>("MixResults").ItemsSource = lists.Select(i => new Row(i, i.Title, i.Subtitle)).ToList();
+            Show("ResultHeads", true);
+            _resultHeads.Select(0);
+        }
+
+        private static string KindOf(Item item)
+        {
+            var kind = item.Kind == ItemKind.Song ? "Song" : item.Kind == ItemKind.Album ? "Album" : item.Kind == ItemKind.Artist ? "Artist" : "Playlist";
+            var more = item.Kind == ItemKind.Artist ? "" : item.Kind == ItemKind.Song && item.Track != null ? item.Track.Artist : item.Subtitle;
+            return string.IsNullOrEmpty(more) || more.StartsWith(kind) ? (string.IsNullOrEmpty(more) ? kind : more) : kind + " \u00B7 " + more;
         }
 
         // ---- queue
@@ -211,7 +278,6 @@ namespace MetroTunes
         {
             Mark();
             Get<ListView>("Queue").ItemsSource = _queue;
-            Show("QueueEmpty", _queue.Count == 0);
         }
 
         private Song Playing { get { var i = Settings.Int("index"); return i >= 0 && i < _queue.Count ? _queue[i] : null; } }
@@ -220,19 +286,26 @@ namespace MetroTunes
         {
             var now = Playing;
             foreach (var s in _queue) s.Current = s == now;
-            foreach (var s in _results.Concat(_recent).Concat(_list)) s.Current = now != null && s.Id == now.Id;
+            foreach (var s in _recent.Concat(_phone).Concat(_liked).Concat(_pages.Select(p => p.Tag as List<Song>).Where(l => l != null).SelectMany(l => l))) s.Current = now != null && s.Id == now.Id;
         }
 
-        private void PlayResult(Song song) { PlayList(_results, song); }
-
-        /// <summary>Makes a list the queue and plays one of its songs.</summary>
-        private async void PlayList(List<Song> songs, Song song)
+        /// <summary>Makes a list the queue and plays one of its songs. An album in order gets no crossfade.</summary>
+        private async void PlayList(List<Song> songs, Song song, bool inOrder = false)
         {
             var at = songs.IndexOf(song);
             if (at < 0) return;
+            Settings.Set("in_order", inOrder);
             _queue = songs.Select((s, i) => s.Copy(i)).ToList();
             if (Settings.Flag("shuffle")) { Mix(at); at = 0; }
             await PlayQueueAsync(at);
+        }
+
+        private void PlayShuffled(List<Song> songs)
+        {
+            if (songs.Count == 0) return;
+            Settings.Set("shuffle", true);
+            ShowSwitches();
+            PlayList(songs, songs[new Random().Next(songs.Count)]);
         }
 
         private async Task PlayQueueAsync(int at)
@@ -270,6 +343,8 @@ namespace MetroTunes
         {
             Get<Button>("Shuffle").Background = Settings.Flag("shuffle") ? Accent : Dim;
             Get<Button>("Repeat").Background = Settings.Flag("repeat") ? Accent : Dim;
+            Get<Button>("Blur").Background = Settings.Flag("no_blur") ? Dim : Accent;
+            Get<Button>("Saver").Background = Services.Screensaver.Enabled ? Accent : Dim;
         }
 
         // ---- playing
@@ -335,12 +410,17 @@ namespace MetroTunes
                 // Any cancel not seen before counts: the task may have been started ahead of this command.
                 var cancelled = Settings.Long("cancelled") != _cancelSeen;
                 _cancelSeen = Settings.Long("cancelled");
-                if (taken && !cancelled) { if (attempt > 1) Log.Write(name + " taken at attempt " + attempt); break; }
+                if (taken && !cancelled) { if (attempt > 1) Log.Write(name + " taken at attempt " + attempt); _blocked = false; break; }
                 if (cancelled) await Task.Delay(1500);   // let the cancelled task end first
                 Log.Write(name + (cancelled ? ": task cancelled at start" : ": not answered") + ", attempt " + attempt);
                 Restart();
                 await Task.Delay(700);
                 if (mine != _command) return;
+                if (attempt < 4) continue;
+                // Seen on a Lumia 930 with the battery under 20 %: Windows cancelled every start, whatever the app did.
+                Settings.Set("state", "failed");
+                _blocked = cancelled;
+                Refresh();
             }
             _sending = false;
         }
@@ -348,24 +428,27 @@ namespace MetroTunes
         private void Refresh()
         {
             var now = Playing;
+            ShowTime();
             if (now == null) return;
-            Show("Bar", true);
             if (_shown != now.Id)
             {
                 _shown = now.Id;
                 Mark();
-                Get<TextBlock>("BarTitle").Text = Get<TextBlock>("Title").Text = now.Title;
-                Get<TextBlock>("BarArtist").Text = Get<TextBlock>("Artist").Text = now.Artist;
+                Get<TextBlock>("Title").Text = now.Title;
+                Get<TextBlock>("Artist").Text = now.Artist;
+                Get<TextBlock>("AboutArtist").Text = now.Artist.ToUpperInvariant();
+                Get<TextBlock>("AboutAlbumName").Text = now.Album ?? "";
+                Show("AboutAlbum", !string.IsNullOrEmpty(now.Album) && (now.IsLocal || !string.IsNullOrEmpty(now.AlbumId)));
                 ShowArt(now);
                 Get<StackPanel>("Thumbs").Visibility = now.IsLocal ? Visibility.Collapsed : Visibility.Visible;
                 ShowRating();
                 LoadLyrics(now);
             }
             var state = Settings.Text("state");
-            var icon = state == "playing" || state == "loading" ? Symbol.Pause : Symbol.Play;
-            Get<SymbolIcon>("PlayIcon").Symbol = icon;
-            Get<SymbolIcon>("BarPlayIcon").Symbol = icon;
-            Get<TextBlock>("Status").Text = state == "loading" ? "loading..." : state == "failed" ? "This song can't be played. Check your connection." : "";
+            var running = state == "playing" || state == "loading";
+            Show("PlayIcon", !running);
+            Show("PauseIcon", running);
+            Get<TextBlock>("Status").Text = state == "loading" ? "loading..." : state == "failed" && _blocked ? "windows is blocking background sound. check battery saver, or restart the phone." : state == "failed" ? "This song can't be played. Check your connection." : "";
 
             double at = Settings.Number("pos"), length = Seconds(now.Length);
             if (state == "playing" || state == "paused")
@@ -384,15 +467,17 @@ namespace MetroTunes
                     if (DateTime.UtcNow.Ticks - beat < TimeSpan.FromSeconds(15).Ticks)
                     {
                         var p = BackgroundMediaPlayer.Current;
-                        if (p.NaturalDuration > TimeSpan.Zero) { at = p.Position.TotalSeconds; length = p.NaturalDuration.TotalSeconds; }
+                        if (p.NaturalDuration > TimeSpan.Zero) { at = Math.Max(0, p.Position.TotalSeconds - Settings.Number("base")); length = Length(p); }
                     }
                 }
                 catch (Exception ex) { Log.Write("player gone: 0x" + ex.HResult.ToString("X8")); Restart(); Settings.Set("state", "paused"); }
             }
             Player.Instance.Tell(now, state == "playing", TimeSpan.FromSeconds(at));
             NoteHistory();
-            Get<TextBlock>("NowTime").Text = Clock(at);
-            Get<ScaleTransform>("BarProgress").ScaleX = length > 0 ? Math.Min(1, at / length) : 0;
+            _clock = Clock(at);
+            ShowTime();
+            ShowSleep();
+            if (_infoPage != null && _pages.Contains(_infoPage)) ShowInfo();
             Get<TextBlock>("Length").Text = Clock(length);
             if (_seeking) return;
             Get<ScaleTransform>("SeekFill").ScaleX = length > 0 ? Math.Min(1, at / length) : 0;
@@ -401,14 +486,26 @@ namespace MetroTunes
 
         private async void ShowArt(Song song)
         {
-            Get<TextBlock>("NowName").Text = song.Title;
-            Show("NowShade", true);
-            ImageSource small, big;
-            if (song.IsLocal) { small = await song.FileArtAsync(120); big = await song.FileArtAsync(400); }
-            else { small = Picture(song.Thumb); big = Picture(song.BigThumb); }
+            var picture = song.IsLocal ? await song.FileArtAsync(400) : Picture(song.BigThumb);
             if (_shown != song.Id) return;
-            Get<Image>("BarArt").Source = small;
-            Get<Image>("Art").Source = Get<Image>("BackArt").Source = Get<Image>("NowArt").Source = big;
+            Get<Image>("Art").Source = Get<Image>("NowArt").Source = Get<Image>("HomeArt").Source = picture;
+            ShowBack();
+        }
+
+        private string _clock = "";
+
+        /// <summary>The time on the home tile and in the bar on top of each page; the big title when nothing is playing.</summary>
+        private void ShowTime()
+        {
+            var some = Playing != null;
+            Show("BigTitle", !some); Show("TopBar", some); Show("FindTile", !some); Show("NowShade", some);
+            Get<TextBlock>("NowTime").Text = some ? _clock : "";
+            Get<TextBlock>("TopTime").Text = some ? _clock : "";
+            for (var i = _pages.Count - 1; i >= 0; i--)
+            {
+                var time = _pages[i].FindName("TopTime") as TextBlock;
+                if (time != null) time.Text = some ? _clock : "";
+            }
         }
 
         private static ImageSource Picture(string url) { return string.IsNullOrEmpty(url) ? null : new BitmapImage(new Uri(url)); }
@@ -442,33 +539,15 @@ namespace MetroTunes
             {
                 var p = BackgroundMediaPlayer.Current;
                 if (p.NaturalDuration <= TimeSpan.Zero) return;
-                p.Position = TimeSpan.FromSeconds(_seekTo * p.NaturalDuration.TotalSeconds);
-                Settings.Set("pos", _seekTo * p.NaturalDuration.TotalSeconds);
+                var to = _seekTo * Length(p);
+                p.Position = TimeSpan.FromSeconds(Settings.Number("base") + to);
+                Settings.Set("pos", to);
             }
             catch (Exception ex) { Log.Write("seek: 0x" + ex.HResult.ToString("X8")); }
         }
 
-        private void ShowPlayer(bool show) { Slide("Player", show); }
+        /// <summary>Joined songs are one long stream for the player: the task says how long this song is.</summary>
+        private static double Length(MediaPlayer p) { return Settings.Flag("joined") ? Settings.Number("length") : p.NaturalDuration.TotalSeconds; }
 
-        private readonly HashSet<string> _open = new HashSet<string>();
-        private bool IsShown(string layer) { return _open.Contains(layer); }
-
-        /// <summary>Slides a full page up over the others, or down again.</summary>
-        private void Slide(string layer, bool show)
-        {
-            if (!(show ? _open.Add(layer) : _open.Remove(layer))) return;
-            var page = Get<Grid>(layer);
-            var height = Window.Current.Bounds.Height;
-            var move = new TranslateTransform();
-            page.RenderTransform = move;
-            page.Visibility = Visibility.Visible;
-            var slide = new DoubleAnimation { From = show ? height : 0, To = show ? 0 : height, Duration = TimeSpan.FromMilliseconds(250), EasingFunction = new CubicEase { EasingMode = show ? EasingMode.EaseOut : EasingMode.EaseIn } };
-            Storyboard.SetTarget(slide, move);
-            Storyboard.SetTargetProperty(slide, "Y");
-            var story = new Storyboard();
-            story.Children.Add(slide);
-            if (!show) story.Completed += (s, e) => { if (!IsShown(layer)) page.Visibility = Visibility.Collapsed; };
-            story.Begin();
-        }
     }
 }

@@ -18,7 +18,6 @@ namespace MetroTunes
 
         private void WireLyrics()
         {
-            Get<Button>("LyricsButton").Click += (s, e) => ToggleLyrics();
             _lyricTimer.Tick += (s, e) => MarkLyric();
             ShowLyricsPanel();
         }
@@ -33,8 +32,7 @@ namespace MetroTunes
         private void ShowLyricsPanel()
         {
             Show("LyricsPanel", Settings.Flag("lyrics"));
-            Get<Image>("BackArt").Opacity = Settings.Flag("lyrics") ? 0.25 : 0.45;   // readable over light covers
-            Get<Button>("LyricsButton").Background = Settings.Flag("lyrics") ? Accent : Dim;
+            Get<Image>("BackArt").Opacity = Settings.Flag("lyrics") ? 0.4 : 0.6;   // readable over light covers
             if (!Settings.Flag("lyrics")) _lyricTimer.Stop(); else if (_lines != null) _lyricTimer.Start();
         }
 
@@ -70,7 +68,7 @@ namespace MetroTunes
 
         private void MarkLyric()
         {
-            if (_lines == null || !IsShown("Player")) return;
+            if (_lines == null || !PlayerShown) return;
             var at = Core.Lyrics.LineAt(_lines, Player.Instance.Position);
             if (at == _line) return;
             var panel = Get<StackPanel>("LyricsLines");

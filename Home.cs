@@ -12,33 +12,51 @@ using Windows.UI.Xaml.Data;
 
 namespace MetroTunes
 {
-    /// <summary>Home tiles, recently played, mixes, my music, music on the phone, and the page that lists songs.</summary>
+    /// <summary>Home tiles, recently played, mixes, my music and local music.</summary>
     public sealed partial class App
     {
-        private List<Song> _recent = new List<Song>(), _list = new List<Song>(), _phone = new List<Song>();
+        private List<Song> _recent = new List<Song>(), _phone = new List<Song>(), _liked = new List<Song>();
         private List<Shelf> _shelves = new List<Shelf>();
         private string _history = "";
-        private int _lists;
 
         private void WireHome()
         {
-            Get<Button>("NowTile").Click += (s, e) => { if (Playing != null) ShowPlayer(true); else PlayMe(); };
+            var tabs = Get<Pivot>("Tabs");
+            Get<Button>("NowTile").Click += (s, e) => { if (Playing != null) ShowPlayer(true); else tabs.SelectedIndex = 4; };
             Get<Button>("PlayMe").Click += (s, e) => PlayMe();
-            Get<Button>("MixesTile").Click += (s, e) => { Get<Pivot>("Tabs").SelectedIndex = 1; };
-            Get<Button>("MusicTile").Click += (s, e) => { Get<Pivot>("Tabs").SelectedIndex = 2; };
+            Get<Button>("MixesTile").Click += (s, e) => tabs.SelectedIndex = 1;
+            Get<Button>("MusicTile").Click += (s, e) => tabs.SelectedIndex = 2;
             for (var i = 0; i < 3; i++)
             {
-                var n = i + 1;   // the first one is on the big tile
-                Get<Button>("Recent" + i).Click += (s, e) => { if (n < _recent.Count) PlayList(_recent, _recent[n]); };
+                var art = Get<Image>("Recent" + i + "Art");   // its Tag is the song it shows
+                Get<Button>("Recent" + i).Click += (s, e) => { var song = art.Tag as Song; if (song != null) PlayRadio(song); };
             }
-            Get<ListView>("RecentSongs").ItemClick += (s, e) => PlayList(_recent, (Song)e.ClickedItem);
-            Get<ListView>("ListSongs").ItemClick += (s, e) => PlayList(_list, (Song)e.ClickedItem);
-            Get<GridView>("Mixes").ItemClick += (s, e) => OpenItem((Item)e.ClickedItem);
+            Get<ListView>("RecentSongs").ItemClick += (s, e) => PlayRadio((Song)e.ClickedItem);
+
+            MakeHeads("MixesHeads", new[] { "featured", "categories" }, new[] { "Featured", "Categories" });
+            foreach (var grid in new[] { "Featured", "Categories" }) Get<GridView>(grid).ItemClick += (s, e) => OpenItem(((Row)e.ClickedItem).Item);
             Get<Button>("MixesRetry").Click += (s, e) => LoadMixes();
-            Get<Button>("LikedLink").Click += (s, e) => OpenLiked();
-            Get<Button>("PhoneLink").Click += (s, e) => OpenPhone();
-            Get<Button>("SignInLink").Click += (s, e) => { Slide("SettingsPage", true); StartSignIn(); };
-            Get<Pivot>("Tabs").SelectionChanged += (s, e) => { if (Get<Pivot>("Tabs").SelectedIndex == 2) LoadPlaylists(); };
+
+            MakeHeads("LibraryHeads", new[] { "artists", "albums", "songs", "playlists" }, new[] { "LibArtists", "LibAlbums", "LibSongs", "LibLists" });
+            Get<ListView>("LibArtists").ItemClick += (s, e) => OpenItem(((Row)e.ClickedItem).Item);
+            Get<ListView>("LibAlbums").ItemClick += (s, e) => OpenItem(((Row)e.ClickedItem).Item);
+            Get<ListView>("LibSongs").ItemClick += (s, e) => PlayList(_liked, (Song)e.ClickedItem);
+            Get<ListView>("LibPlaylists").ItemClick += (s, e) => { var item = ((Row)e.ClickedItem).Item; OpenCollection(item.Title, item.Subtitle, item.ThumbUrl, () => Google.PlaylistAsync(item.Id), false); };
+            Get<Button>("LikedLink").Click += (s, e) => OpenCollection("liked songs", "", null, async () => new Collection { Tracks = await Google.LikedSongsAsync() }, false);
+            Get<Button>("LibraryRetry").Click += (s, e) => LoadLibrary();
+            Get<Button>("SignInLink").Click += (s, e) => { OpenSettings(false); StartSignIn(); };
+            tabs.SelectionChanged += (s, e) => { if (tabs.SelectedIndex == 2) LoadLibrary(); };
+
+            MakeHeads("LocalHeads", new[] { "songs", "artists", "albums", "folders" }, new[] { "LocalSongs", "LocalArtists", "LocalAlbums", "LocalFolders" });
+            Get<ListView>("LocalSongs").ItemClick += (s, e) => PlayList(_phone, (Song)e.ClickedItem);
+            foreach (var list in new[] { "LocalArtists", "LocalAlbums", "LocalFolders" })
+            {
+                var album = list == "LocalAlbums";
+                Get<ListView>(list).ItemClick += (s, e) => { var row = (Row)e.ClickedItem; OpenSongs(row.Title, row.Detail, row.Songs, album); };
+            }
+            Get<Button>("LocalShuffle").Click += (s, e) => PlayShuffled(_phone);
+            Get<Button>("LocalScan").Click += (s, e) => { Settings.Set("phone_music", true); LoadPhoneMusic(); };
+            ShowPhoneMusic();
         }
 
         // ---- recently played
@@ -71,7 +89,7 @@ namespace MetroTunes
             Show("RecentEmpty", _recent.Count == 0);
             for (var i = 0; i < 3; i++)
             {
-                var song = i + 1 < _recent.Count ? _recent[i + 1] : null;
+                var song = i + 1 < _recent.Count ? _recent[i + 1] : null;   // the first one is on the big tile
                 ShowTile(Get<Image>("Recent" + i + "Art"), song);
             }
         }
@@ -110,17 +128,22 @@ namespace MetroTunes
         private async void LoadMixes()
         {
             Show("MixesError", false);
+            Show("MixesBusy", true);
             if (_shelves.Count == 0)
             {
-                Show("MixesBusy", true);
                 var saved = await ShelfCache.LoadAsync();   // the last ones, until the new ones are here
-                if (saved != null) ShowShelves(saved.Home);
+                if (saved != null) { ShowShelves(saved.Home); Get<GridView>("Categories").ItemsSource = Grouped(saved.Charts); }
             }
             try
             {
                 var fresh = (await Music.HomeAsync()).Where(s => s.Items.Count > 0).ToList();
                 Log.Write("mixes: " + fresh.Count + " shelves: " + string.Join(", ", fresh.Select(s => s.Title)));
-                if (fresh.Count > 0) { ShowShelves(fresh); await ShelfCache.SaveAsync(fresh, null); }
+                var charts = new List<Shelf>();
+                try { charts = (await Music.ChartsAsync()).Where(s => s.Items.Count > 0).ToList(); }
+                catch (Exception ex) { Log.Write("categories failed: " + ex.Message); }
+                Log.Write("categories: " + charts.Count + " shelves: " + string.Join(", ", charts.Select(s => s.Title)));
+                if (charts.Count > 0) Get<GridView>("Categories").ItemsSource = Grouped(charts);
+                if (fresh.Count > 0) { ShowShelves(fresh); await ShelfCache.SaveAsync(fresh, charts); }
             }
             catch (Exception ex) { Log.Write("mixes failed: 0x" + ex.HResult.ToString("X8") + " " + ex.Message); }
             Show("MixesBusy", false);
@@ -130,34 +153,41 @@ namespace MetroTunes
         private void ShowShelves(List<Shelf> shelves)
         {
             _shelves = shelves;
-            var groups = new CollectionViewSource { IsSourceGrouped = true, ItemsPath = new PropertyPath("Items"), Source = shelves };
-            Get<GridView>("Mixes").ItemsSource = groups.View;
+            Get<GridView>("Featured").ItemsSource = Grouped(shelves);
         }
 
-        /// <summary>A song plays with a mix behind it; anything else opens as a list.</summary>
+        private static object Grouped(List<Shelf> shelves)
+        {
+            var groups = (shelves ?? new List<Shelf>()).Select(s => new Group { Title = (s.Title ?? "").ToLower(), Items = s.Items.Select(i => new Row(i, (i.Title ?? "").ToLower(), i.Subtitle)).ToList() }).ToList();
+            return new CollectionViewSource { IsSourceGrouped = true, ItemsPath = new PropertyPath("Items"), Source = groups }.View;
+        }
+
+        /// <summary>A song plays with a mix behind it; anything else opens its page.</summary>
         private void OpenItem(Item item)
         {
-            if (item.Kind == ItemKind.Song) { PlayRadio(Song.From(item.Track ?? new Track { VideoId = item.Id, Title = item.Title, Artist = item.Subtitle, ThumbUrl = item.ThumbUrl })); return; }
-            OpenList(item.Title, item.Subtitle, async () =>
-            {
-                if (item.Kind == ItemKind.Album) return (await Music.AlbumAsync(item.Id)).Tracks.Select(Song.From).ToList();
-                if (item.Kind == ItemKind.Artist) return (await Music.ArtistAsync(item.Id)).TopSongs.Select(Song.From).ToList();
-                return (await Music.PlaylistAsync(item.Id)).Tracks.Select(Song.From).ToList();
-            });
+            if (item.Kind == ItemKind.Song) PlayRadio(Song.From(item.Track ?? new Track { VideoId = item.Id, Title = item.Title, Artist = item.Subtitle, ThumbUrl = item.ThumbUrl }));
+            else if (item.Kind == ItemKind.Artist) OpenArtist(item);
+            else OpenCollection(item.Title, item.Subtitle, item.ThumbUrl, () => item.Kind == ItemKind.Album ? Music.AlbumAsync(item.Id) : Music.PlaylistAsync(item.Id), item.Kind == ItemKind.Album);
         }
 
-        /// <summary>A mix from the last song played, or the first of the home mixes when there is none.</summary>
+        /// <summary>A mix from a liked song, or the last song played, or the first of the home mixes.</summary>
         private void PlayMe()
         {
-            var seed = _recent.FirstOrDefault(s => !s.IsLocal);
+            var seed = _liked.Count > 0 ? _liked[new Random().Next(_liked.Count)] : _recent.FirstOrDefault(s => !s.IsLocal);
             if (seed != null) { PlayRadio(seed); return; }
-            var item = _shelves.SelectMany(s => s.Items).FirstOrDefault();
-            if (item != null) OpenItem(item); else Get<Pivot>("Tabs").SelectedIndex = 3;
+            var item = _shelves.SelectMany(s => s.Items).FirstOrDefault(i => i.Kind == ItemKind.Song);
+            if (item != null) OpenItem(item); else Get<Pivot>("Tabs").SelectedIndex = 1;
         }
 
         private async void PlayRadio(Song seed)
         {
             ShowPlayer(true);
+            if (seed.IsLocal)
+            {
+                var own = _phone.FirstOrDefault(s => s.Id == seed.Id);
+                if (own != null) PlayList(_phone, own); else PlayList(new List<Song> { seed }, seed);
+                return;
+            }
             var songs = new List<Song>();
             try { songs = (await Music.RadioAsync(seed.Id)).Select(Song.From).ToList(); }
             catch (Exception ex) { Log.Write("mix failed: " + ex.Message); }
@@ -165,59 +195,43 @@ namespace MetroTunes
             PlayList(songs, songs.First(s => s.Id == seed.Id));
         }
 
-        // ---- the list page
-
-        private async void OpenList(string title, string note, Func<Task<List<Song>>> load)
-        {
-            var turn = ++_lists;
-            Get<TextBlock>("ListTitle").Text = title ?? "";
-            Get<TextBlock>("ListNote").Text = note ?? "";
-            Get<ListView>("ListSongs").ItemsSource = null;
-            Show("ListBusy", true);
-            Slide("ListPage", true);
-            List<Song> songs = null;
-            string problem = null;
-            try { songs = await load(); }
-            catch (Exception ex) { Log.Write("list failed: 0x" + ex.HResult.ToString("X8") + " " + ex.Message); problem = "Couldn't load this. " + ex.Message; }
-            if (turn != _lists) return;
-            Show("ListBusy", false);
-            if (songs == null || songs.Count == 0) { _list = new List<Song>(); Get<TextBlock>("ListNote").Text = problem ?? "No songs here."; return; }
-            Log.Write("list: " + songs.Count + " songs");
-            _list = songs;
-            Mark();
-            Get<ListView>("ListSongs").ItemsSource = songs;
-        }
-
         // ---- my music
 
-        private void OpenLiked()
-        {
-            if (!Google.SignedIn) { Slide("SettingsPage", true); StartSignIn(); return; }
-            OpenList("liked songs", "", async () => (await Google.LikedSongsAsync()).Select(Song.From).ToList());
-        }
+        private bool _libraryLoading, _libraryShown;
 
-        private async void LoadPlaylists()
+        /// <summary>The account's liked songs and playlists; artists and albums are those of the liked songs.</summary>
+        private async void LoadLibrary()
         {
             var signedIn = Google.SignedIn;
-            Show("SignInLink", !signedIn);
-            var panel = Get<StackPanel>("Playlists");
-            var note = Get<TextBlock>("PlaylistsNote");
-            if (!signedIn) { panel.Children.Clear(); note.Text = "Sign in to see your playlists and liked songs."; return; }
-            if (panel.Children.Count > 0) return;
-            note.Text = "loading...";
+            Show("SignedOut", !signedIn);
+            Show("Library", signedIn);
+            if (!signedIn) { _libraryShown = false; _liked = new List<Song>(); return; }
+            if (_libraryShown || _libraryLoading) return;
+            _libraryLoading = true;
+            Show("LibraryBusy", true); Show("LibraryError", false);
             try
             {
-                var lists = await Google.MyPlaylistsAsync();
-                panel.Children.Clear();
-                note.Text = lists.Count == 0 ? "You have no playlists yet." : "";
-                foreach (var item in lists)
-                {
-                    var button = new Button { Content = item.Title, Style = (Style)_root.Resources["Link"] };
-                    button.Click += (s, e) => OpenList(item.Title, item.Subtitle, async () => (await Google.PlaylistAsync(item.Id)).Tracks.Select(Song.From).ToList());
-                    panel.Children.Add(button);
-                }
+                var lists = Google.MyPlaylistsAsync();
+                var liked = await Google.LikedSongsAsync();
+                _liked = liked.Select(Song.From).ToList();
+                Mark();
+                Get<ListView>("LibSongs").ItemsSource = _liked;
+                Get<ListView>("LibArtists").ItemsSource = liked.Where(t => !string.IsNullOrEmpty(t.ArtistId)).GroupBy(t => t.ArtistId).Select(g => g.First())
+                    .OrderBy(t => t.Artist, StringComparer.CurrentCultureIgnoreCase).Select(t => new Row(new Item { Kind = ItemKind.Artist, Id = t.ArtistId, Title = t.Artist }, t.Artist, "")).ToList();
+                Get<ListView>("LibAlbums").ItemsSource = liked.Where(t => !string.IsNullOrEmpty(t.AlbumId)).GroupBy(t => t.AlbumId).Select(g => g.First())
+                    .OrderBy(t => t.Album, StringComparer.CurrentCultureIgnoreCase).Select(t => new Row(new Item { Kind = ItemKind.Album, Id = t.AlbumId, Title = t.Album, Subtitle = t.Artist, ThumbUrl = t.ThumbUrl }, t.Album, t.Artist)).ToList();
+                Get<ListView>("LibPlaylists").ItemsSource = (await lists).Select(i => new Row(i, i.Title, i.Subtitle)).ToList();
+                _libraryShown = true;
+                Log.Write("my music: " + _liked.Count + " liked songs");
             }
-            catch (Exception ex) { note.Text = "Couldn't load your playlists. " + ex.Message; }
+            catch (Exception ex)
+            {
+                Log.Write("my music failed: 0x" + ex.HResult.ToString("X8") + " " + ex.Message);
+                Get<TextBlock>("LibraryNote").Text = "couldn't load your music. " + ex.Message;
+                Show("LibraryError", true);
+            }
+            Show("LibraryBusy", false);
+            _libraryLoading = false;
         }
 
         // ---- music on the phone
@@ -225,16 +239,35 @@ namespace MetroTunes
         private static readonly string[] MusicTypes = { ".mp3", ".m4a", ".aac", ".wma", ".wav" };
         private bool _scanning;
 
-        private void OpenPhone()
+        private void ShowPhoneMusic()
         {
-            if (!Settings.Flag("phone_music")) { Settings.Set("phone_music", true); LoadPhoneMusic(); }
-            OpenList("on this phone", _scanning ? "looking for music..." : "", async () =>
-            {
-                while (_scanning && _phone.Count == 0) await Task.Delay(300);
-                Get<TextBlock>("ListNote").Text = _phone.Count == 1 ? "1 song" : _phone.Count + " songs";
-                return _phone;
-            });
+            var on = Settings.Flag("phone_music");
+            Mark();
+            var artists = Rows(_phone.GroupBy(s => s.Artist), "");
+            var albums = Rows(_phone.Where(s => !string.IsNullOrEmpty(s.Album)).GroupBy(s => s.Album), null);
+            Get<ListView>("LocalSongs").ItemsSource = _phone;
+            Get<ListView>("LocalArtists").ItemsSource = artists;
+            Get<ListView>("LocalAlbums").ItemsSource = albums;
+            Get<ListView>("LocalFolders").ItemsSource = Rows(_phone.GroupBy(s => System.IO.Path.GetDirectoryName(s.Path)), "");
+            Get<TextBlock>("LocalNote").Text = !on ? "play the music files on this phone and its sd card." : _phone.Count > 0 ? Count(_phone.Count, "song") + ", " + Count(artists.Count, "artist") + ", " + Count(albums.Count, "album")
+                : _scanning ? "looking for music..." : "no music files found on this phone.";
+            Get<Button>("LocalScan").Content = on ? "rescan" : "look for music";
+            Show("LocalShuffle", _phone.Count > 0);
+            Show("LocalHeads", _phone.Count > 0);
         }
+
+        /// <summary>One row for each group; the line under it is the number of songs, or the artist when note is null.</summary>
+        private static List<Row> Rows(IEnumerable<IGrouping<string, Song>> groups, string note)
+        {
+            return groups.OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Select(g =>
+            {
+                var songs = g.ToList();
+                var name = g.Key.IndexOf('\\') >= 0 ? System.IO.Path.GetFileName(g.Key) : g.Key;
+                return new Row(name == "" ? g.Key : name, note ?? songs[0].Artist, songs);
+            }).Select(r => note == null ? r : new Row(r.Title, Count(r.Songs.Count, "song"), r.Songs)).ToList();
+        }
+
+        private static string Count(int n, string what) { return n + " " + what + (n == 1 ? "" : "s"); }
 
         /// <summary>The songs found last time at once, then a new look through the music library and SD card.</summary>
         private async void LoadPhoneMusic()
@@ -243,15 +276,17 @@ namespace MetroTunes
             _scanning = true;
             try
             {
-                if (_phone.Count == 0) _phone = await ReadSongsAsync("phone.json");
+                if (_phone.Count == 0) { _phone = await ReadSongsAsync("phone-music.json"); ShowPhoneMusic(); }
                 var found = new List<Song>();
                 await ScanAsync(KnownFolders.MusicLibrary, found, _phone.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First()));
-                _phone = found.OrderBy(s => s.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
-                Log.Write("phone music: " + _phone.Count + " songs");
-                await WriteSongsAsync("phone.json", _phone);
+                found = found.OrderBy(s => s.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+                Log.Write("phone music: " + found.Count + " songs");
+                if (!Settings.Flag("phone_music")) found.Clear();   // turned off meanwhile
+                if (!found.Select(s => s.Id).SequenceEqual(_phone.Select(s => s.Id))) { _phone = found; await WriteSongsAsync("phone-music.json", _phone); }
             }
             catch (Exception ex) { Log.Write("phone music failed: 0x" + ex.HResult.ToString("X8") + " " + ex.Message); }
             _scanning = false;
+            ShowPhoneMusic();
         }
 
         private static async Task ScanAsync(StorageFolder folder, List<Song> found, Dictionary<string, Song> known)
@@ -275,6 +310,7 @@ namespace MetroTunes
                         Title = tags == null || string.IsNullOrWhiteSpace(tags.Title) ? file.DisplayName : tags.Title,
                         Artist = tags == null || string.IsNullOrWhiteSpace(tags.Artist) ? "unknown artist" : tags.Artist,
                         Length = tags == null || tags.Duration <= TimeSpan.Zero ? "" : Clock(tags.Duration.TotalSeconds),
+                        Album = tags == null ? "" : tags.Album,
                         Thumb = ""
                     };
                 }

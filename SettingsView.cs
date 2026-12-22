@@ -21,9 +21,39 @@ namespace MetroTunes
         /// <summary>The code is on screen: the screensaver must not cover it.</summary>
         internal static bool SigningIn { get { return _signIn != null; } }
 
+        private bool _joinChanged;
+
         private void WireSettings()
         {
-            Get<Grid>("Gear").Tapped += (s, e) => { ShowAccount(null); ShowStream(); Slide("SettingsPage", true); };
+            Get<Button>("LikeButton").Click += (s, e) => Rate("like");
+            Get<Button>("DislikeButton").Click += (s, e) => Rate("dislike");
+        }
+
+        /// <summary>Opens the settings, at the audio ones if asked. The page is made once and kept.</summary>
+        private void OpenSettings(bool audio)
+        {
+            if (_settingsPage == null) { _settingsPage = NewPage("Settings"); FillSettings(); }
+            if (!SigningIn) ShowAccount(null);
+            Get<ToggleSwitch>("SaverSwitch").IsOn = Screensaver.Enabled;
+            Get<ToggleSwitch>("BlurSwitch").IsOn = !Settings.Flag("no_blur");
+            Get<Button>("SaverDelay").Content = "screensaver after: " + Screensaver.DelayText(Screensaver.IdleDelay);
+            Open(_settingsPage);
+            _settingsPage.UpdateLayout();
+            var scroll = Get<ScrollViewer>("SettingsScroll");
+            var at = audio ? Get<TextBlock>("AudioSection").TransformToVisual((UIElement)scroll.Content).TransformPoint(new Windows.Foundation.Point()).Y : 0;
+            scroll.ChangeView(null, at, null, true);
+        }
+
+        private void SettingsClosed()
+        {
+            CancelSignIn();
+            // The song after this one may be blended already, the old way.
+            if (_joinChanged && Settings.Text("state") == "playing") Send("queue", "", 0);
+            _joinChanged = false;
+        }
+
+        private void FillSettings()
+        {
             Get<Button>("AccountButton").Click += (s, e) =>
             {
                 if (SigningIn) { CancelSignIn(); ShowAccount(null); }
@@ -38,17 +68,22 @@ namespace MetroTunes
                 Google.ClientSecret = secret;
                 StartSignIn();
             };
-            Get<Button>("LikeButton").Click += (s, e) => Rate("like");
-            Get<Button>("DislikeButton").Click += (s, e) => Rate("dislike");
-
             Switch("WifiSwitch", !Settings.Flag("low_wifi"), on => Settings.Set("low_wifi", !on));
             Switch("MobileSwitch", Settings.Flag("hq_mobile"), on => Settings.Set("hq_mobile", on));
-            Switch("SaverSwitch", Screensaver.Enabled, on => Screensaver.Enabled = on);
+            Switch("GaplessSwitch", !Settings.Flag("no_gapless"), on => { Settings.Set("no_gapless", !on); _joinChanged = true; });
+            var fade = Get<Slider>("FadeSlider");
+            fade.Value = Settings.Int("crossfade");
+            Action showFade = () => Get<TextBlock>("FadeText").Text = fade.Value < 1 ? "off" : (int)fade.Value == 1 ? "1 second" : (int)fade.Value + " seconds";
+            fade.ValueChanged += (s, e) => { Settings.Set("crossfade", (int)Math.Round(fade.Value)); _joinChanged = true; showFade(); };
+            showFade();
+            Switch("BlurSwitch", !Settings.Flag("no_blur"), on => { Settings.Set("no_blur", !on); ShowSwitches(); ShowBack(); });
+            Switch("SaverSwitch", Screensaver.Enabled, on => { Screensaver.Enabled = on; ShowSwitches(); });
             Switch("SaverLyricsSwitch", Screensaver.ShowLyrics, on => Screensaver.ShowLyrics = on);
             Switch("PhoneSwitch", Settings.Flag("phone_music"), on =>
             {
                 Settings.Set("phone_music", on);
                 if (on) LoadPhoneMusic(); else _phone = new List<Song>();
+                ShowPhoneMusic();
             });
             var delay = Get<Button>("SaverDelay");
             delay.Content = "screensaver after: " + Screensaver.DelayText(Screensaver.IdleDelay);
@@ -59,8 +94,7 @@ namespace MetroTunes
                 delay.Content = "screensaver after: " + Screensaver.DelayText(Screensaver.IdleDelay);
             };
             var v = Windows.ApplicationModel.Package.Current.Id.Version;
-            Get<TextBlock>("VersionNote").Text = "metrotunes " + v.Major + "." + v.Minor + "." + v.Build + " for windows phone 8.1";
-            ShowAccount(null);
+            Get<TextBlock>("VersionNote").Text = "metrotunes " + v.Major + "." + v.Minor + " for windows phone 8.1";
         }
 
         private void Switch(string name, bool on, Action<bool> changed)
@@ -68,12 +102,6 @@ namespace MetroTunes
             var s = Get<ToggleSwitch>(name);
             s.IsOn = on;
             s.Toggled += (o, e) => changed(s.IsOn);
-        }
-
-        private void ShowStream()
-        {
-            var stream = Settings.Text("stream");
-            Get<TextBlock>("StreamNote").Text = stream == "" ? "" : "Playing now: " + stream + ".";
         }
 
         // ---- account
@@ -121,7 +149,7 @@ namespace MetroTunes
             if (_signIn != mine) return;   // cancelled by the user
             _signIn = null;
             ShowAccount(problem);
-            LoadPlaylists();
+            LoadLibrary();
         }
 
         private async void SignOut()
@@ -129,10 +157,9 @@ namespace MetroTunes
             Get<TextBlock>("AccountNote").Text = "Signing out...";
             await Google.SignOutAsync();
             _ratings.Clear();
-            Get<StackPanel>("Playlists").Children.Clear();
             ShowRating();
             ShowAccount(null);
-            LoadPlaylists();
+            LoadLibrary();
         }
 
         /// <summary>Whole screen pixels per module, so a camera reads it; four modules of white around it.</summary>
@@ -171,7 +198,7 @@ namespace MetroTunes
         {
             var song = Playing;
             if (song == null || song.IsLocal) return;
-            if (!Google.SignedIn) { Slide("SettingsPage", true); StartSignIn(); return; }
+            if (!Google.SignedIn) { OpenSettings(false); StartSignIn(); return; }
             string now;
             if (_ratings.TryGetValue(song.Id, out now) && now == rating) rating = "none";   // tapped again: take it back
             try { await Google.RateAsync(song.Id, rating); }

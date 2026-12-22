@@ -40,10 +40,21 @@ namespace MetroTunes
                 {
                     if (what == "wait") await Task.Delay((int)(double.Parse(arg) * 1000));
                     else if (what == "search") StartSearch(arg);
-                    else if (what == "result") PlayResult(_results[int.Parse(arg)]);
+                    else if (what == "result") OpenItem(_found[int.Parse(arg)]);
+                    else if (what == "heads") TapHead(arg);
+                    else if (what == "menu") { if (PlayerShown) ShowPlayerMenu(); else ShowMenu(new Choice("sleep timer", ChooseSleep)); }
+                    else if (what == "back") GoBack();
+                    else if (what == "page") Get<FlipView>("PlayerPages").SelectedIndex = int.Parse(arg);
+                    else if (what == "ptab") ((Pivot)_pages.Last().FindName("Tabs")).SelectedIndex = int.Parse(arg);
+                    else if (what == "scrollto") Get<ScrollViewer>("SettingsScroll").ChangeView(null, double.Parse(arg), null, true);
+                    else if (what == "artist") OpenArtistOf(Playing);
+                    else if (what == "album") OpenAlbumOf(Playing);
+                    else if (what == "local") { var r = (Row)Get<ListView>(arg.Split(' ')[0]).Items[int.Parse(arg.Split(' ')[1])]; OpenSongs(r.Title, r.Detail, r.Songs, false); }
+                    else if (what == "sleep") SetSleep(arg == "end" ? -1 : arg == "off" ? 0 : DateTime.UtcNow.AddSeconds(int.Parse(arg)).Ticks);
+                    else if (what == "sleepmenu") ChooseSleep();
                     else if (what == "queue") PlayAt(int.Parse(arg), 0);
                     else if (what == "tab") Get<Pivot>("Tabs").SelectedIndex = int.Parse(arg);
-                    else if (what == "scroll") Get<GridView>("Mixes").ScrollIntoView(Get<GridView>("Mixes").Items[int.Parse(arg)]);
+                    else if (what == "scroll") Get<GridView>("Featured").ScrollIntoView(Get<GridView>("Featured").Items[int.Parse(arg)]);
                     else if (what == "player") ShowPlayer(arg == "1");
                     else if (what == "pause") PlayPause();
                     else if (what == "next") Send("next", "", 0);
@@ -52,18 +63,18 @@ namespace MetroTunes
                     else if (what == "seek") SeekTo(double.Parse(arg));
                     else if (what == "volume") BackgroundMediaPlayer.Current.Volume = double.Parse(arg);
                     else if (what == "shot") await ShotAsync(arg);
-                    else if (what == "open") Slide(arg, true);
-                    else if (what == "close") Slide(arg, false);
+                    else if (what == "settings") OpenSettings(arg == "audio");
+                    else if (what == "info") OpenInfo();
                     else if (what == "mix") OpenItem(_shelves[0].Items[int.Parse(arg)]);
-                    else if (what == "list") PlayList(_list, _list[int.Parse(arg)]);
+                    else if (what == "list") { var l = (System.Collections.Generic.List<Song>)_pages.Last().Tag; PlayList(l, l[int.Parse(arg)], true); }
                     else if (what == "radio") PlayMe();
-                    else if (what == "liked") OpenLiked();
-                    else if (what == "phone") OpenPhone();
+                    else if (what == "phone") PlayList(_phone, _phone[int.Parse(arg)]);
                     else if (what == "lyrics") ToggleLyrics();
-                    else if (what == "signin") { Slide("SettingsPage", true); StartSignIn(); }
+                    else if (what == "signin") { OpenSettings(false); StartSignIn(); }
                     else if (what == "like") Rate(arg);
                     else if (what == "saver") Services.Screensaver.Show();
                     else if (what == "set") Settings.Set(arg.Split('=')[0], bool.Parse(arg.Split('=')[1]));
+                    else if (what == "number") Settings.Set(arg.Split('=')[0], int.Parse(arg.Split('=')[1]));
                     else if (what == "exit") { await Task.Delay(500); Exit(); }
                     else if (what == "state")
                         Log.Write("  now " + Settings.Text("state") + ", index " + Settings.Int("index") + " of " + _queue.Count + ", " + (Playing == null ? "-" : Playing.Title) + ", "
@@ -72,6 +83,14 @@ namespace MetroTunes
                 catch (Exception ex) { Log.Write("test step failed: " + ex.Message); }
             }
             Log.Write("test: done");
+        }
+
+        /// <summary>"MixesHeads 1"</summary>
+        private void TapHead(string arg)
+        {
+            var p = arg.Split(' ');
+            var views = p[0] == "MixesHeads" ? new[] { "Featured", "Categories" } : p[0] == "LocalHeads" ? new[] { "LocalSongs", "LocalArtists", "LocalAlbums", "LocalFolders" } : new[] { "MusicResults", "MixResults" };
+            for (var i = 0; i < views.Length; i++) { Show(views[i], i == int.Parse(p[1])); Get<StackPanel>(p[0]).Children[i].Opacity = i == int.Parse(p[1]) ? 1 : 0.4; }
         }
 
         private async Task ShotAsync(string name)

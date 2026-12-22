@@ -20,7 +20,9 @@ namespace MetroTunes.Audio
     /// Talks to the app through LocalSettings:
     ///   app to task: "cmd" = stamp|name|argument|seconds, answered by "ack" = stamp; "repeat"; "low_wifi", "hq_mobile"
     ///   task to app: "index", "state" (loading, playing, paused, ended, failed), "pos", "beat", "cancelled",
-    ///     "history" (ids of the songs played, newest first), "stream" (what is playing, for the settings page)
+    ///     "history" (ids of the songs played, newest first), "stream" (what is playing, for the audio info page),
+    ///     "joined" (songs run on in one stream, see Joined.cs), "base" (where this song starts in it), "length"
+    ///   also from the app: "no_gapless", "crossfade" (seconds), "in_order" (an album: no crossfade), "sleep_at" (ticks, or -1 for the end of the song)
     /// and the queue itself is queue.json.
     /// </summary>
     public sealed class AudioTask : IBackgroundTask
@@ -28,7 +30,11 @@ namespace MetroTunes.Audio
         private const string Agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
         private const string Fields = "playabilityStatus.status,streamingData.adaptiveFormats.itag,streamingData.adaptiveFormats.url";
 
-        private sealed class Song { public string Id, Title, Artist; }
+        private sealed class Song { public string Id, Title, Artist, Thumb; }
+
+        // A cancelled task lives on for a while beside the one started in its place: only the newest one acts.
+        private static AudioTask _live;
+        private bool Dead { get { return _live != this; } }
 
         private readonly HttpClient _http = new HttpClient();
         private readonly object _gate = new object();
@@ -44,10 +50,14 @@ namespace MetroTunes.Audio
         private StorageFile _nextFile;       // and downloaded, in low quality
         private bool _preparing;
         private int _files;
+        private JoinedStream _joined;
+        private JoinedStream.Entry _entry;   // the song heard now, when joined
+        private ThreadPoolTimer _follow;
 
         public void Run(IBackgroundTaskInstance taskInstance)
         {
             _deferral = taskInstance.GetDeferral();
+            _live = this;
             _started = DateTime.UtcNow;
             Log.Write("task started");
             taskInstance.Canceled += (s, reason) => Cancelled(reason);
@@ -57,6 +67,7 @@ namespace MetroTunes.Audio
             _controls.IsNextEnabled = _controls.IsPreviousEnabled = true;
             _controls.ButtonPressed += (s, e) =>
             {
+                if (Dead) return;
                 if (e.Button == SystemMediaTransportControlsButton.Play) Resume();
                 else if (e.Button == SystemMediaTransportControlsButton.Pause) BackgroundMediaPlayer.Current.Pause();
                 else if (e.Button == SystemMediaTransportControlsButton.Next) Step(1, false);
@@ -68,6 +79,7 @@ namespace MetroTunes.Audio
             p.AutoPlay = true;
             p.MediaOpened += (s, e) =>
             {
+                if (Dead) return;
                 _failures = 0;
                 Remember();
                 if (_from > 0 && _from < s.NaturalDuration.TotalSeconds - 2) s.Position = TimeSpan.FromSeconds(_from);
@@ -76,12 +88,20 @@ namespace MetroTunes.Audio
             };
             p.MediaFailed += (s, e) =>
             {
+                if (Dead) return;
                 Log.Write("play failed: " + e.Error + " 0x" + (e.ExtendedErrorCode == null ? 0 : e.ExtendedErrorCode.HResult).ToString("X8"));
                 Failed(_turn);
             };
-            p.MediaEnded += (s, e) => { Log.Write("song ended"); Step(1, true); };
+            p.MediaEnded += (s, e) =>
+            {
+                if (Dead) return;
+                Log.Write("song ended");
+                if (Settings.Long("sleep_at") == -1) { Settings.Set("sleep_at", 0L); Settings.Set("state", "ended"); Settings.Set("pos", 0.0); return; }
+                Step(1, true);
+            };
             p.CurrentStateChanged += (s, e) =>
             {
+                if (Dead) return;
                 var playing = s.CurrentState == MediaPlayerState.Playing;
                 _controls.PlaybackStatus = playing ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Paused;
                 if (playing) Settings.Set("state", "playing");
@@ -96,6 +116,11 @@ namespace MetroTunes.Audio
         private void Cancelled(BackgroundTaskCancellationReason reason)
         {
             Log.Write("cancelled: " + reason + Memory());
+            var mine = !Dead;
+            if (mine) _live = null;
+            if (_joined != null) _joined.Stop();
+            StopFollowing();
+            if (!mine) { if (_beat != null) _beat.Cancel(); _deferral.Complete(); return; }
             if (DateTime.UtcNow - _started < TimeSpan.FromSeconds(4))
             {
                 // Windows does this to the first start after an install. The app sees it and starts again.
@@ -113,10 +138,12 @@ namespace MetroTunes.Audio
 
         private void Beat()
         {
+            if (Dead) { _beat.Cancel(); return; }
             Settings.Set("beat", DateTime.UtcNow.Ticks);
             if (Settings.Text("state") == "playing") SavePosition();
+            Sleep();
             Prepare();
-            if (_beats++ % 12 == 0) Log.Write("alive, " + BackgroundMediaPlayer.Current.CurrentState + " at " + BackgroundMediaPlayer.Current.Position.ToString("mm\\:ss") + Memory());
+            if (_beats++ % 12 == 0) Log.Write("alive, " + BackgroundMediaPlayer.Current.CurrentState + " at " + TimeSpan.FromSeconds(Math.Max(0, Position())).ToString("mm\\:ss") + Memory());
         }
 
         private const string Local = "local:";
@@ -138,7 +165,10 @@ namespace MetroTunes.Audio
         {
             if (_preparing || Settings.Text("state") != "playing") return;
             var p = BackgroundMediaPlayer.Current;
-            if (p.NaturalDuration <= TimeSpan.Zero || p.NaturalDuration - p.Position > TimeSpan.FromSeconds(40)) return;
+            if (p.NaturalDuration <= TimeSpan.Zero || Settings.Long("sleep_at") == -1) return;
+            var joined = _joined;
+            var left = (joined != null ? _entry.Source.Seconds : p.NaturalDuration.TotalSeconds) - Position();
+            if (left > (joined != null ? 60 : 40) || (joined != null && joined.Last != _entry)) return;
             var next = _index + 1;
             if (next >= _queue.Count) { if (!Settings.Flag("repeat")) return; next = 0; }
             if (next >= _queue.Count) return;
@@ -150,6 +180,19 @@ namespace MetroTunes.Audio
                 var url = await LinkAsync(id);
                 if (url != null)
                 {
+                    var source = joined != null && !IsLow(url) ? await FrameSource.OpenAsync(_http, url, () => LinkAsync(id)) : null;
+                    if (source != null)
+                    {
+                        var started = DateTime.UtcNow;
+                        var fade = Settings.Flag("in_order") && !Settings.Flag("shuffle") ? 0 : Settings.Int("crossfade");
+                        if (_joined == joined && next < _queue.Count && _queue[next].Id == id && await joined.AddAsync(next, id, source, JoinedStream.ToFrame(fade)))
+                        {
+                            Log.Write("song " + next + " joined on, crossfade " + fade + " s, made in " + (DateTime.UtcNow - started).TotalSeconds.ToString("0.0") + " s" + Memory());
+                            if (_follow == null) _follow = ThreadPoolTimer.CreatePeriodicTimer(t => Follow(), TimeSpan.FromMilliseconds(400));
+                        }
+                        // A queue changed meanwhile may want another song here.
+                        if (next < _queue.Count && _queue[next].Id != id) joined.DropNext(_entry);
+                    }
                     _nextFile = IsLow(url) ? await DownloadAsync(url) : null;
                     _nextUrl = url;
                     _nextId = id;
@@ -159,11 +202,87 @@ namespace MetroTunes.Audio
             _preparing = false;
         }
 
-        private static void SavePosition() { Settings.Set("pos", BackgroundMediaPlayer.Current.Position.TotalSeconds); }
+        private static void SavePosition() { Settings.Set("pos", Math.Max(0, Position())); }
+
+        /// <summary>Seconds into the song.</summary>
+        private static double Position() { return BackgroundMediaPlayer.Current.Position.TotalSeconds - Settings.Number("base"); }
+
+        private static bool Joins { get { return !Settings.Flag("no_gapless") || Settings.Int("crossfade") > 0; } }
+
+        /// <summary>Tells the app when a joined stream has gone on to its next song.</summary>
+        private void Follow()
+        {
+            var joined = _joined;
+            if (joined == null || Dead) { StopFollowing(); return; }
+            var entry = joined.At(BackgroundMediaPlayer.Current.Position);
+            if (entry == _entry) return;
+            entry.Shown = 0;   // seeking back in this song must not name the one before
+            _entry = entry;
+            var at = entry.Index < _queue.Count && _queue[entry.Index].Id == entry.Id ? entry.Index : _queue.FindIndex(q => q.Id == entry.Id);
+            _failures = 0;
+            Settings.Set("base", JoinedStream.ToTime(entry.Base).TotalSeconds);
+            Settings.Set("length", entry.Source.Seconds);
+            Settings.Set("pos", Math.Max(0, Position()));
+            if (at >= 0) { _index = at; Settings.Set("index", at); Announce(_queue[at]); Remember(); }
+            Log.Write("went on to song " + at + " without a stop" + Memory());
+            if (Settings.Long("sleep_at") == -1) { Settings.Set("sleep_at", 0L); BackgroundMediaPlayer.Current.Pause(); }   // it was too late to take this song out
+            StopFollowing();
+        }
+
+        private void StopFollowing()
+        {
+            var t = _follow;
+            _follow = null;
+            if (t != null) t.Cancel();
+        }
+
+        /// <summary>The sleep timer: turns the sound down over a few seconds and pauses.</summary>
+        private async void Sleep()
+        {
+            var at = Settings.Long("sleep_at");
+            if (at <= 0 || DateTime.UtcNow.Ticks < at) return;
+            Settings.Set("sleep_at", 0L);
+            Log.Write("sleep timer");
+            var p = BackgroundMediaPlayer.Current;
+            var volume = p.Volume;
+            for (var i = 9; i >= 0; i--) { p.Volume = volume * i / 10; await Task.Delay(400); }
+            p.Pause();
+            await Task.Delay(500);
+            p.Volume = volume;
+        }
+
+        private void Announce(Song song)
+        {
+            _controls.DisplayUpdater.Type = MediaPlaybackType.Music;
+            _controls.DisplayUpdater.MusicProperties.Title = song.Title;
+            _controls.DisplayUpdater.MusicProperties.Artist = song.Artist;
+            _controls.DisplayUpdater.Update();
+            try { ShowOnStart(song); }
+            catch (Exception ex) { Log.Write("start tile: " + ex.Message); }
+        }
+
+        /// <summary>The song on the start screen's tile, in each of its three sizes: the cover, turning over to the names.</summary>
+        private static void ShowOnStart(Song song)
+        {
+            string art = null;
+            if (!string.IsNullOrEmpty(song.Thumb)) art = System.Text.RegularExpressions.Regex.Replace(song.Thumb, "=w[0-9]+-h[0-9]+.*$", "=w336-h336-l90-rj");
+            var words = "<text id=\"1\">" + Escape(song.Title) + "</text><text id=\"2\">" + Escape(song.Artist) + "</text>";
+            var image = "<image id=\"1\" src=\"" + Escape(art) + "\"/>";
+            var xml = new Windows.Data.Xml.Dom.XmlDocument();
+            xml.LoadXml("<tile><visual version=\"2\">" + (art == null
+                ? "<binding template=\"TileSquare150x150Text02\">" + words + "</binding><binding template=\"TileWide310x150Text09\">" + words + "</binding>"
+                : "<binding template=\"TileSquare71x71Image\">" + image + "</binding><binding template=\"TileSquare150x150PeekImageAndText02\">" + image + words
+                    + "</binding><binding template=\"TileWide310x150PeekImage01\">" + image + words + "</binding>") + "</visual></tile>");
+            Windows.UI.Notifications.TileUpdateManager.CreateTileUpdaterForApplication().Update(new Windows.UI.Notifications.TileNotification(xml));
+            Log.Write("start tile: " + (art == null ? "names" : "cover and names"));
+        }
+
+        private static string Escape(string s) { return (s ?? "").Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;"); }
 
         /// <summary>Runs the app's latest command, once. Old ones are left alone.</summary>
         private async void Command()
         {
+            if (Dead) return;
             string[] c;
             lock (_gate)
             {
@@ -188,6 +307,8 @@ namespace MetroTunes.Audio
                     await LoadQueueAsync();
                     var at = _queue.FindIndex(q => q.Id == id);
                     if (at >= 0) { _index = at; Settings.Set("index", at); }
+                    if (_joined != null && _entry != null) { _entry.Index = _index; _joined.DropNext(_entry); }
+                    _nextId = null;
                 }
                 else if (c[1] == "next") { if (_queue.Count == 0) await LoadQueueAsync(); Step(1, false); }
                 else if (c[1] == "previous") { if (_queue.Count == 0) await LoadQueueAsync(); Previous(); }
@@ -202,7 +323,7 @@ namespace MetroTunes.Audio
             foreach (var v in JsonArray.Parse(await FileIO.ReadTextAsync(file)))
             {
                 var o = v.GetObject();
-                list.Add(new Song { Id = o.GetNamedString("id"), Title = o.GetNamedString("title"), Artist = o.GetNamedString("artist") });
+                list.Add(new Song { Id = o.GetNamedString("id"), Title = o.GetNamedString("title"), Artist = o.GetNamedString("artist"), Thumb = o.GetNamedString("thumb") });
             }
             _queue = list;
         }
@@ -219,7 +340,7 @@ namespace MetroTunes.Audio
         private void Previous()
         {
             var p = BackgroundMediaPlayer.Current;
-            if (_index == 0 || p.Position > TimeSpan.FromSeconds(3)) p.Position = TimeSpan.Zero;
+            if (_index == 0 || Position() > 3) p.Position = TimeSpan.FromSeconds(Settings.Number("base"));
             else Play(_index - 1, 0);
         }
 
@@ -236,7 +357,7 @@ namespace MetroTunes.Audio
 
         private async void Play(int index, double from)
         {
-            if (index < 0 || index >= _queue.Count) return;
+            if (Dead || index < 0 || index >= _queue.Count) return;
             var turn = ++_turn;   // a newer choice makes this one give up
             var song = _queue[index];
             _index = index;
@@ -245,11 +366,12 @@ namespace MetroTunes.Audio
             Settings.Set("state", "loading");
             Settings.Set("pos", from);
             _controls.PlaybackStatus = MediaPlaybackStatus.Changing;
-            _controls.DisplayUpdater.Type = MediaPlaybackType.Music;
-            _controls.DisplayUpdater.MusicProperties.Title = song.Title;
-            _controls.DisplayUpdater.MusicProperties.Artist = song.Artist;
-            _controls.DisplayUpdater.Update();
+            Announce(song);
             BackgroundMediaPlayer.Current.Pause();
+            if (_joined != null) _joined.Stop();
+            _joined = null;
+            Settings.Set("joined", false);
+            Settings.Set("base", 0.0);
             var failed = false;
             try
             {
@@ -272,6 +394,13 @@ namespace MetroTunes.Audio
                 if (url == null) failed = true;
                 else
                 {
+                    if (Joins && !IsLow(url))
+                    {
+                        var source = await FrameSource.OpenAsync(_http, url, () => LinkAsync(song.Id));
+                        if (turn != _turn) return;
+                        if (source != null) { Join(index, song, source, from, turn); return; }
+                        Log.Write("song " + index + " can't be joined");
+                    }
                     if (saved != null) BackgroundMediaPlayer.Current.SetFileSource(saved);
                     else BackgroundMediaPlayer.Current.SetUriSource(new Uri(url));
                     Log.Write("song " + index + " " + song.Id + (prepared ? " (prepared)" : "") + " to the player" + Memory());
@@ -280,6 +409,21 @@ namespace MetroTunes.Audio
             }
             catch (Exception ex) { failed = true; Log.Write("lookup failed: 0x" + ex.HResult.ToString("X8") + " " + ex.Message); }
             if (failed) Failed(turn);
+        }
+
+        private void Join(int index, Song song, FrameSource source, double from, int turn)
+        {
+            var joined = new JoinedStream(index, song.Id, source, from);
+            joined.Waiting = async () => { for (var i = 0; i < 100 && _preparing; i++) await Task.Delay(100); };
+            joined.Broken += (s, e) => { if (turn == _turn) { _from = Math.Max(0, Position()); Failed(turn); } };
+            _entry = joined.Last;
+            _joined = joined;
+            _from = 0;
+            Settings.Set("length", source.Seconds);
+            Settings.Set("joined", true);
+            Settings.Set("stream", "aac, 128 kbps");
+            BackgroundMediaPlayer.Current.SetMediaSource(joined.Media);
+            Log.Write("song " + index + " " + song.Id + " to the player as a stream" + Memory());
         }
 
         /// <summary>One more try as a new visitor, then the next song; gives up after three songs.</summary>

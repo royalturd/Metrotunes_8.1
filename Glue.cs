@@ -32,7 +32,7 @@ namespace MetroTunes
             get
             {
                 if (!IsPlaying) return _at;
-                try { return BackgroundMediaPlayer.Current.Position; }
+                try { return BackgroundMediaPlayer.Current.Position - TimeSpan.FromSeconds(Settings.Number("base")); }
                 catch (Exception) { return _at; }   // the audio task went away; App starts it again
             }
         }
