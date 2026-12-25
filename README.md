@@ -27,8 +27,16 @@ These are mockups. The songs, artists and covers in them are made up.
 - [ ] Test thumbs up/down on a phone
 - [ ] Check the live tile on the start screen in all three sizes
 - [ ] Find a way around Windows blocking the sound after an update (see [Build](#build))
-- [ ] First release
+- [x] First release
 
+
+## Install
+
+For Windows Phone 8.1 phones that are developer unlocked. Get `MetroTunes81_1.0.0.0.appx` from [Releases](https://github.com/royalturd/Metrotunes_8.1/releases) and install it from a PC with the Application Deployment tool of the Windows Phone 8.1 SDK. The app is signed with `MetroTunes81_1.0.0.0.cer`. If the phone refuses the app, open that file on the phone to install the certificate, then try again.
+
+The release has no Google client in it. To sign in, enable YouTube Data API v3 in Google Cloud Console, create an OAuth client of type "TVs and Limited Input devices", and enter its ID and secret in settings. Everything else works without it.
+
+> **Google's "unverified app" warning.** Google has not verified the client you make, so while signing in you will see a page saying **Google hasn't verified this app**. That is expected: it is your own client. Check that it shows the name you gave it, then choose **Advanced** (or **Continue**) to go on. Never go on for a client you didn't make yourself.
 
 ## Build
 
@@ -42,4 +50,4 @@ Then install `MetroTunes81.appx` on a developer-unlocked phone with the SDK's Ap
 
 If songs don't start after an update, play something in another music app for a moment; restarting the phone doesn't help. Windows Phone can block the sound of an app that was replaced while it was the last one to play. The first song after an install can take about ten seconds to start.
 
-`.\build.ps1 -Test` makes a build that the PC can drive for testing. It is not for sharing.
+`.\build.ps1 -Test` makes a build that the PC can drive for testing. It is not for sharing. `-Public` makes the release: without your own Google client, and with the version of the manifest.

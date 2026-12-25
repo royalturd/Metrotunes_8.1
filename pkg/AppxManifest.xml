@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/2010/manifest" xmlns:m2="http://schemas.microsoft.com/appx/2013/manifest" xmlns:m3="http://schemas.microsoft.com/appx/2014/manifest" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest">
-  <Identity Name="royalturd.MetroTunes81" Publisher="CN=MetroHub" Version="0.3.0.0" ProcessorArchitecture="neutral" />
+  <Identity Name="royalturd.MetroTunes81" Publisher="CN=royalturd" Version="1.0.0.0" ProcessorArchitecture="neutral" />
   <mp:PhoneIdentity PhoneProductId="a94c1f63-27de-4b58-9c0a-6e8f35d2b714" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
     <DisplayName>metrotunes</DisplayName>
