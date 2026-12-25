@@ -282,20 +282,36 @@ namespace MetroTunes.Core
 
         // ---------------------------------------------------------------- library
 
+        private const string MusicOnlyKey = "liked_music_only";
+        private const string MusicCategory = "10";   // YouTube's id for the Music category
+        private const int MaxLikedPages = 20;        // 1000 likes, for lists that are mostly videos
+
+        /// <summary>Leave likes that are not music out of the liked songs. On by default.</summary>
+        public static bool LikedMusicOnly
+        {
+            get { return !(ApplicationData.Current.LocalSettings.Values[MusicOnlyKey] is bool b) || b; }
+            set { ApplicationData.Current.LocalSettings.Values[MusicOnlyKey] = value; }
+        }
+
+        /// <summary>The newest likes. The category is picked by the uploader, so the odd one is wrong.</summary>
         public static async Task<List<Track>> LikedSongsAsync(int max = 200)
         {
             var list = new List<Track>();
+            bool musicOnly = LikedMusicOnly;
             string page = null;
+            int pages = 0;
             do
             {
+                // Some of a page is dropped when filtering, so ask for full pages then.
                 var url = Api + "videos?part=snippet,contentDetails&myRating=like&maxResults="
-                          + PageSize(max - list.Count) + PageParam(page);
+                          + PageSize(musicOnly ? 50 : max - list.Count) + PageParam(page);
                 var j = await ApiAsync(HttpMethod.Get, url);
                 foreach (var v in j.Arr("items"))
                 {
                     if (list.Count >= max) break;
                     var id = v.Str("id");
                     if (string.IsNullOrEmpty(id)) continue;
+                    if (musicOnly && v.Str("snippet", "categoryId") != MusicCategory) continue;
                     list.Add(new Track
                     {
                         VideoId = id,
@@ -306,7 +322,7 @@ namespace MetroTunes.Core
                     });
                 }
                 page = j.Str("nextPageToken");
-            } while (page != null && list.Count < max);
+            } while (page != null && list.Count < max && ++pages < MaxLikedPages);
             return list;
         }
 

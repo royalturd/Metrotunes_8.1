@@ -19,6 +19,8 @@
                 <TextBlock x:Name="CodeHint" Style="{StaticResource Note}" />
             </StackPanel>
             <Button x:Name="AccountButton" Style="{StaticResource Link}" />
+            <ToggleSwitch x:Name="MusicOnlySwitch" Header="only music in liked songs" Margin="0,12,0,0" />
+            <TextBlock Style="{StaticResource Note}" FontSize="15" Text="leaves out normal videos you liked on youtube. your likes stay as they are." />
             <TextBlock x:Name="AudioSection" Text="AUDIO" Style="{StaticResource Section}" />
             <ToggleSwitch x:Name="WifiSwitch" Header="high quality on wi-fi" />
             <ToggleSwitch x:Name="MobileSwitch" Header="high quality on mobile data" />

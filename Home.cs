@@ -38,7 +38,7 @@ namespace MetroTunes
             Get<Button>("MixesRetry").Click += (s, e) => LoadMixes();
 
             MakeHeads("LibraryHeads", new[] { "artists", "albums", "songs", "playlists" }, new[] { "LibArtists", "LibAlbums", "LibSongs", "LibLists" });
-            Get<ListView>("LibArtists").ItemClick += (s, e) => OpenItem(((Row)e.ClickedItem).Item);
+            Get<ListView>("LibArtists").ItemClick += (s, e) => { var i = ((Row)e.ClickedItem).Item; if (string.IsNullOrEmpty(i.Id)) OpenArtistOf(new Song { Artist = i.Title }); else OpenItem(i); };
             Get<ListView>("LibAlbums").ItemClick += (s, e) => OpenItem(((Row)e.ClickedItem).Item);
             Get<ListView>("LibSongs").ItemClick += (s, e) => PlayList(_liked, (Song)e.ClickedItem);
             Get<ListView>("LibPlaylists").ItemClick += (s, e) => { var item = ((Row)e.ClickedItem).Item; OpenCollection(item.Title, item.Subtitle, item.ThumbUrl, () => Google.PlaylistAsync(item.Id), false); };
@@ -199,6 +199,8 @@ namespace MetroTunes
 
         private bool _libraryLoading, _libraryShown;
 
+        private void ReloadLibrary() { _libraryShown = false; LoadLibrary(); }
+
         /// <summary>The account's liked songs and playlists; artists and albums are those of the liked songs.</summary>
         private async void LoadLibrary()
         {
@@ -208,6 +210,7 @@ namespace MetroTunes
             if (!signedIn) { _libraryShown = false; _liked = new List<Song>(); return; }
             if (_libraryShown || _libraryLoading) return;
             _libraryLoading = true;
+            var musicOnly = Google.LikedMusicOnly;
             Show("LibraryBusy", true); Show("LibraryError", false);
             try
             {
@@ -216,13 +219,13 @@ namespace MetroTunes
                 _liked = liked.Select(Song.From).ToList();
                 Mark();
                 Get<ListView>("LibSongs").ItemsSource = _liked;
-                Get<ListView>("LibArtists").ItemsSource = liked.Where(t => !string.IsNullOrEmpty(t.ArtistId)).GroupBy(t => t.ArtistId).Select(g => g.First())
+                Get<ListView>("LibArtists").ItemsSource = liked.Where(t => !string.IsNullOrWhiteSpace(t.Artist)).GroupBy(t => t.ArtistId ?? t.Artist, StringComparer.OrdinalIgnoreCase).Select(g => g.First())   // YouTube gives likes no artist id
                     .OrderBy(t => t.Artist, StringComparer.CurrentCultureIgnoreCase).Select(t => new Row(new Item { Kind = ItemKind.Artist, Id = t.ArtistId, Title = t.Artist }, t.Artist, "")).ToList();
                 Get<ListView>("LibAlbums").ItemsSource = liked.Where(t => !string.IsNullOrEmpty(t.AlbumId)).GroupBy(t => t.AlbumId).Select(g => g.First())
                     .OrderBy(t => t.Album, StringComparer.CurrentCultureIgnoreCase).Select(t => new Row(new Item { Kind = ItemKind.Album, Id = t.AlbumId, Title = t.Album, Subtitle = t.Artist, ThumbUrl = t.ThumbUrl }, t.Album, t.Artist)).ToList();
                 Get<ListView>("LibPlaylists").ItemsSource = (await lists).Select(i => new Row(i, i.Title, i.Subtitle)).ToList();
                 _libraryShown = true;
-                Log.Write("my music: " + _liked.Count + " liked songs");
+                Log.Write("my music: " + _liked.Count + " liked songs" + (musicOnly ? ", music only" : ""));
             }
             catch (Exception ex)
             {
@@ -232,6 +235,7 @@ namespace MetroTunes
             }
             Show("LibraryBusy", false);
             _libraryLoading = false;
+            if (musicOnly != Google.LikedMusicOnly) ReloadLibrary();   // switched while it was loading
         }
 
         // ---- music on the phone

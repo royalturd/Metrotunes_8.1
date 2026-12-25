@@ -18,12 +18,13 @@ These are mockups. The songs, artists and covers in them are made up.
 - [x] Lyrics that follow the song
 - [x] Music stored on the phone, by song, artist, album and folder
 - [x] Sign in with a QR code for liked songs, playlists and thumbs up/down (optional, everything else works without it)
+- [x] Only music in liked songs: normal videos are left out, with a switch in settings
 - [x] Blurred player background, sleep timer, audio info page
 - [x] Screensaver, and a choice of audio quality for Wi-Fi and mobile data
 
 ## To do
 
-- [ ] Test sign-in, liked songs, playlists and thumbs up/down on a phone
+- [ ] Test thumbs up/down on a phone
 - [ ] Check the live tile on the start screen in all three sizes
 - [ ] Find a way around Windows blocking the sound after an update (see [Build](#build))
 - [ ] First release

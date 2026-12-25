@@ -73,6 +73,8 @@ namespace MetroTunes
                     else if (what == "lyrics") ToggleLyrics();
                     else if (what == "signin") { OpenSettings(false); StartSignIn(); }
                     else if (what == "like") Rate(arg);
+                    else if (what == "toggle") { var t = Get<ToggleSwitch>(arg); t.IsOn = !t.IsOn; }
+                    else if (what == "libartist") { var i = ((Row)Get<ListView>("LibArtists").Items[int.Parse(arg)]).Item; if (string.IsNullOrEmpty(i.Id)) OpenArtistOf(new Song { Artist = i.Title }); else OpenItem(i); }
                     else if (what == "saver") PreviewSaver();
                     else if (what == "saverswitch") SwitchSaver();
                     else if (what == "set") Settings.Set(arg.Split('=')[0], bool.Parse(arg.Split('=')[1]));
@@ -91,7 +93,7 @@ namespace MetroTunes
         private void TapHead(string arg)
         {
             var p = arg.Split(' ');
-            var views = p[0] == "MixesHeads" ? new[] { "Featured", "Categories" } : p[0] == "LocalHeads" ? new[] { "LocalSongs", "LocalArtists", "LocalAlbums", "LocalFolders" } : new[] { "MusicResults", "MixResults" };
+            var views = p[0] == "MixesHeads" ? new[] { "Featured", "Categories" } : p[0] == "LibraryHeads" ? new[] { "LibArtists", "LibAlbums", "LibSongs", "LibLists" } : p[0] == "LocalHeads" ? new[] { "LocalSongs", "LocalArtists", "LocalAlbums", "LocalFolders" } : new[] { "MusicResults", "MixResults" };
             for (var i = 0; i < views.Length; i++) { Show(views[i], i == int.Parse(p[1])); Get<StackPanel>(p[0]).Children[i].Opacity = i == int.Parse(p[1]) ? 1 : 0.4; }
         }
 

@@ -68,6 +68,7 @@ namespace MetroTunes
                 Google.ClientSecret = secret;
                 StartSignIn();
             };
+            Switch("MusicOnlySwitch", Google.LikedMusicOnly, on => { Google.LikedMusicOnly = on; ReloadLibrary(); });
             Switch("WifiSwitch", !Settings.Flag("low_wifi"), on => Settings.Set("low_wifi", !on));
             Switch("MobileSwitch", Settings.Flag("hq_mobile"), on => Settings.Set("hq_mobile", on));
             Switch("GaplessSwitch", !Settings.Flag("no_gapless"), on => { Settings.Set("no_gapless", !on); _joinChanged = true; });
