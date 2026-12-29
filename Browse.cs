@@ -55,7 +55,7 @@ namespace MetroTunes
         private FrameworkElement NewCollection(string title, string note)
         {
             var page = NewPage("Collection");
-            ((TextBlock)page.FindName("TopTitle")).Text = (title ?? "").ToUpperInvariant();
+            NameTop(page, title);
             ((TextBlock)page.FindName("Name")).Text = title ?? "";
             ((TextBlock)page.FindName("Note")).Text = note ?? "";
             ((Button)page.FindName("PlayAll")).IsEnabled = ((Button)page.FindName("ShuffleAll")).IsEnabled = false;
@@ -84,7 +84,7 @@ namespace MetroTunes
         private async void OpenArtist(Item item)
         {
             var page = NewPage("Artist");
-            ((TextBlock)page.FindName("TopTitle")).Text = (item.Title ?? "").ToUpperInvariant();
+            NameTop(page, item.Title);
             Button radio = (Button)page.FindName("Radio"), mix = (Button)page.FindName("ShuffleTop");
             radio.IsEnabled = mix.IsEnabled = false;
             Open(page);
@@ -93,7 +93,7 @@ namespace MetroTunes
             catch (Exception ex) { Log.Write("artist failed: 0x" + ex.HResult.ToString("X8") + " " + ex.Message); }
             ((ProgressBar)page.FindName("Busy")).Visibility = Visibility.Collapsed;
             if (info == null) { ((TextBlock)page.FindName("Note")).Text = "couldn't load this artist. check your connection."; return; }
-            if (!string.IsNullOrEmpty(info.Name)) ((TextBlock)page.FindName("TopTitle")).Text = info.Name.ToUpperInvariant();
+            if (!string.IsNullOrEmpty(info.Name)) NameTop(page, info.Name);
             var thumb = string.IsNullOrEmpty(info.ThumbUrl) ? item.ThumbUrl : info.ThumbUrl;
             ((Image)page.FindName("Cover")).Source = ((Image)page.FindName("Back")).Source = Picture(Song.Sized(thumb, 544));
 

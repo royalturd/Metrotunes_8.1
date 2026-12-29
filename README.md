@@ -24,6 +24,7 @@ These are mockups. The songs, artists and covers in them are made up.
 - [x] Your year in music: minutes, most played artists and songs, counted and kept on the phone
 - [x] A note on the home page when a new version is on GitHub
 - [x] About page, and an error log you can read, share or report
+- [x] The bar on top shows the song and artist name in turn
 
 ## To do
 

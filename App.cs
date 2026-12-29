@@ -420,6 +420,7 @@ namespace MetroTunes
         {
             var now = Playing;
             ShowTime();
+            TurnName();
             if (now == null) return;
             if (_shown != now.Id)
             {

@@ -52,11 +52,13 @@ namespace MetroTunes
         /// <summary>The bar on top: home, a title, and how far the song is, which opens the player.</summary>
         private static string Top(string title)
         {
-            return "<Grid x:Name=\"TopBar\" Canvas.ZIndex=\"1\" Height=\"50\" VerticalAlignment=\"Top\" Background=\"#B3303030\"><Grid.Clip><RectangleGeometry Rect=\"0,0,2000,50\" /></Grid.Clip>"
+            return "<Grid x:Name=\"TopBar\" Canvas.ZIndex=\"1\" Height=\"50\" VerticalAlignment=\"Top\" Background=\"#B3303030\"><Grid.Clip><RectangleGeometry Rect=\"0,0,2000,50\" /></Grid.Clip><Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width=\"Auto\" /></Grid.ColumnDefinitions>"
                 + "<Grid x:Name=\"TopHome\" Width=\"49\" HorizontalAlignment=\"Left\" Background=\"Transparent\">" + Icon("tiles", "21") + "</Grid>"
                 + "<Rectangle Width=\"1\" Height=\"37\" Fill=\"#4DFFFFFF\" HorizontalAlignment=\"Left\" Margin=\"49,0,0,0\" />"
-                + "<TextBlock x:Name=\"TopTime\" FontFamily=\"Segoe WP\" FontWeight=\"Black\" FontSize=\"76\" CharacterSpacing=\"-15\" Opacity=\"0.7\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Top\" Margin=\"0,-27,0,-80\" />"
-                + "<TextBlock x:Name=\"TopTitle\" Text=\"" + title + "\" FontFamily=\"Segoe WP SemiLight\" FontSize=\"16\" Margin=\"60,0,130,0\" VerticalAlignment=\"Center\" TextTrimming=\"CharacterEllipsis\" /></Grid>";
+                + "<TextBlock x:Name=\"TopTime\" Grid.Column=\"1\" FontFamily=\"Segoe WP\" FontWeight=\"Black\" FontSize=\"76\" CharacterSpacing=\"-15\" Opacity=\"0.7\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Top\" Margin=\"0,-27,0,-80\" />"
+                + "<TextBlock x:Name=\"TopTitle\" Text=\"" + title + "\" FontFamily=\"Segoe WP SemiLight\" FontSize=\"16\" Margin=\"60,0,8,0\" VerticalAlignment=\"Center\" TextTrimming=\"CharacterEllipsis\"><TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform></TextBlock>"
+                // The name that slides out while the next one slides in.
+                + "<TextBlock x:Name=\"TopOld\" Opacity=\"0\" FontFamily=\"Segoe WP SemiLight\" FontSize=\"16\" Margin=\"60,0,8,0\" VerticalAlignment=\"Center\" TextTrimming=\"CharacterEllipsis\"><TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform></TextBlock></Grid>";
         }
 
         private static object LoadXaml(string name)
@@ -92,6 +94,8 @@ namespace MetroTunes
 
         private void WireTop(FrameworkElement page)
         {
+            var title = (TextBlock)page.FindName("TopTitle");
+            title.Tag = title.Text;
             ((Grid)page.FindName("TopHome")).Tapped += (s, e) => { e.Handled = true; while (_pages.Count > 0) Close(_pages[_pages.Count - 1], _pages.Count > 1); };
             ((Grid)page.FindName("TopBar")).Tapped += (s, e) => { if (Playing != null) ShowPlayer(true); };
         }
@@ -108,6 +112,7 @@ namespace MetroTunes
             page.Visibility = Visibility.Visible;
             page.IsHitTestVisible = true;
             ShowTime();
+            FirstName();
             Move(page, true, null);
         }
 
@@ -120,6 +125,7 @@ namespace MetroTunes
             page.IsHitTestVisible = false;
             Action gone = () => { if (_pages.Contains(page)) return; page.Visibility = Visibility.Collapsed; if (page.Name != "Player") ((Grid)_root).Children.Remove(page); };
             if (atOnce) gone(); else Move(page, false, gone);
+            FirstName();
         }
 
         private void Move(FrameworkElement page, bool show, Action done)
@@ -145,6 +151,85 @@ namespace MetroTunes
             story.Children.Add(move);
             story.Completed += (s, e) => { if (show && page.Name != "Player" && _pages.Contains(page)) page.Projection = null; if (done != null) done(); };
             story.Begin();
+        }
+
+        // ---- the bar on top: the page's name takes turns with the song and the artist
+
+        private const string AppName = "metrotunes";
+        private const int TurnTicks = 8;   // of half a second
+        private int _name, _nameTicks;     // which of Names() shows, and for how long
+        private string _nameSong;
+        private Storyboard _slide;
+
+        private void NameTop(FrameworkElement page, string name)
+        {
+            var title = (TextBlock)page.FindName("TopTitle");
+            title.Tag = title.Text = (name ?? "").ToUpperInvariant();
+        }
+
+        /// <summary>The page whose bar can be seen; null under the player.</summary>
+        private FrameworkElement TopPage { get { return _pages.Count == 0 ? _root : PlayerShown && _pages[_pages.Count - 1] == Get<Grid>("Player") ? null : _pages[_pages.Count - 1]; } }
+
+        /// <summary>Page, song, artist. "metrotunes" is left out while there is a song, and so is a name that is there already.</summary>
+        private List<string> Names(string page)
+        {
+            var names = new List<string>();
+            var song = Playing;
+            Action<string> add = name => { if (!string.IsNullOrWhiteSpace(name) && !names.Exists(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))) names.Add(name); };
+            if (song == null || page != AppName) add(page);
+            if (song != null) { add(song.Title); add(song.Artist); }
+            if (names.Count == 0) names.Add(page);
+            return names;
+        }
+
+        private void FirstName() { _name = _nameTicks = 0; ShowName(false); }
+
+        /// <summary>Every half second. A new song shows its name at once.</summary>
+        private void TurnName()
+        {
+            var song = Playing;
+            var key = song == null ? null : song.Id;
+            var page = TopPage;
+            if (key != _nameSong)
+            {
+                _nameSong = key;
+                _nameTicks = 0;
+                _name = song == null || page == null ? 0 : Math.Max(0, Names((string)((TextBlock)page.FindName("TopTitle")).Tag).IndexOf(song.Title));
+                ShowName(song != null);
+            }
+            else if (++_nameTicks >= TurnTicks) { _nameTicks = 0; _name++; ShowName(true); }
+        }
+
+        private void ShowName(bool slide)
+        {
+            var page = TopPage;
+            if (page == null) return;
+            TextBlock title = (TextBlock)page.FindName("TopTitle"), old = (TextBlock)page.FindName("TopOld");
+            var names = Names((string)title.Tag);
+            if (_name >= names.Count) _name = 0;
+            if (title.Text == names[_name]) return;
+            if (_slide != null) _slide.Stop();
+            old.Text = title.Text;
+            title.Text = names[_name];
+            if (!slide) return;
+            _slide = new Storyboard();
+            Slide(title, 20, 0, 0, 1);
+            Slide(old, 0, -20, 1, 0);
+            _slide.Begin();
+        }
+
+        private void Slide(TextBlock text, double fromY, double toY, double from, double to)
+        {
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var time = TimeSpan.FromMilliseconds(350);
+            var y = new DoubleAnimation { From = fromY, To = toY, Duration = time, EasingFunction = ease };
+            Storyboard.SetTarget(y, text.RenderTransform);
+            Storyboard.SetTargetProperty(y, "Y");
+            var o = new DoubleAnimation { From = from, To = to, Duration = time, EasingFunction = ease };
+            Storyboard.SetTarget(o, text);
+            Storyboard.SetTargetProperty(o, "Opacity");
+            _slide.Children.Add(y);
+            _slide.Children.Add(o);
         }
 
         private void ShowPlayer(bool show)
