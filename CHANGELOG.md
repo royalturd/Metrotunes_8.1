@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 (2026-12-30)
+
+### Added
+- **Your year in music**: minutes, most played artists and songs. It is counted on the phone and never leaves it,
+  starting with what you play from this version on. A switch in settings turns it off.
+- **Update check**: a note on home when a new version is on GitHub. The app opens its page; you
+  install it yourself. A switch turns it off.
+- **About page** with the version, updates and the error log.
+- **Error log page**: read the log and share it. Links, sign-in details and file paths are taken out first, and
+  nothing is sent by itself.
+- **Song and artist name in the top bar**: they take turns while a song plays.
+
+### Fixed
+- Covers made from YouTube video pictures are centred and have no black bars.
+
+### Other
+- MetroTunes is now free software under the GPL-3.0 license.
+
 ## 1.0.0 "Unity" (2026-12-25)
 
 First public release, together with MetroTunes 1.3.0 for Windows 10 Mobile, and with the same look.
