@@ -43,7 +43,7 @@ These are mockups. The songs, artists and covers in them are made up.
 
 ## Install
 
-For Windows Phone 8.1 phones that are developer unlocked. Get `MetroTunes81_1.1.1.0.appx` from [Releases](https://github.com/royalturd/Metrotunes_8.1/releases) and install it from a PC with the Application Deployment tool of the Windows Phone 8.1 SDK. The app is signed with `MetroTunes81_1.1.1.0.cer`. If the phone refuses the app, open that file on the phone to install the certificate, then try again.
+For Windows Phone 8.1 phones that are developer unlocked. Get `MetroTunes81_1.1.0.0.appx` from [Releases](https://github.com/royalturd/Metrotunes_8.1/releases) and install it from a PC with the Application Deployment tool of the Windows Phone 8.1 SDK. The app is signed with `MetroTunes81_1.1.0.0.cer`. If the phone refuses the app, open that file on the phone to install the certificate, then try again.
 
 Signing in is optional and adds your liked songs, playlists and thumbs up. In settings, tap sign in, scan the QR code with another device and enter the code shown.
 
