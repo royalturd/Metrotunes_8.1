@@ -6,10 +6,6 @@
 - **Sign in without your own Google client**: tap sign in, scan the QR code and enter the code. Google shows an
   "unverified app" warning, and allows 100 people until it has verified MetroTunes.
 - **Use your own client**: still possible, with a link on the sign-in page.
-
-## 1.1.0 (2026-12-30)
-
-### Added
 - **Your year in music**: minutes, most played artists and songs. It is counted on the phone and never leaves it,
   starting with what you play from this version on. A switch in settings turns it off.
 - **Update check**: a note on home when a new version is on GitHub. The app opens its page; you
