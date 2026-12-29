@@ -2,9 +2,16 @@
 
 A YouTube Music client for Windows Phone 8.1, in the style of MixRadio. The Windows 10 Mobile version is [MetroTunes](https://github.com/royalturd/Metrotunes).
 
+[![Latest release](https://flat.badgen.net/github/tag/royalturd/Metrotunes_8.1?color=ff2e80&labelColor=1c1c1c&label=release)](https://github.com/royalturd/Metrotunes_8.1/releases/latest)
+[![Downloads of the latest release](https://flat.badgen.net/github/assets-dl/royalturd/Metrotunes_8.1?color=ff2e80&labelColor=1c1c1c&label=latest%20downloads)](https://github.com/royalturd/Metrotunes_8.1/releases)
+![Windows Phone 8.1](docs/badge-platform.svg)
+[![License: GPL-3.0](docs/badge-license.svg)](LICENSE)
+
 ![Play, mixes, my music, local music and search](docs/mockup-home.png)
 
 ![Now playing, queue, album, audio settings and audio info](docs/mockup-player.png)
+
+![Your year in music, most played songs, a new version, about and error log](docs/mockup-year.png)
 
 These are mockups. The songs, artists and covers in them are made up.
 
@@ -34,7 +41,6 @@ These are mockups. The songs, artists and covers in them are made up.
 - [x] Remove the black bars on covers made from YouTube video thumbnails
 - [x] First release
 
-
 ## Install
 
 For Windows Phone 8.1 phones that are developer unlocked. Get `MetroTunes81_1.0.0.0.appx` from [Releases](https://github.com/royalturd/Metrotunes_8.1/releases) and install it from a PC with the Application Deployment tool of the Windows Phone 8.1 SDK. The app is signed with `MetroTunes81_1.0.0.0.cer`. If the phone refuses the app, open that file on the phone to install the certificate, then try again.
@@ -56,3 +62,11 @@ Then install `MetroTunes81.appx` on a developer-unlocked phone with the SDK's Ap
 If songs don't start after an update, play something in another music app for a moment; restarting the phone doesn't help. Windows Phone can block the sound of an app that was replaced while it was the last one to play. The first song after an install can take about ten seconds to start.
 
 `.\build.ps1 -Test` makes a build that the PC can drive for testing. It is not for sharing. `-Public` makes the release: without your own Google client, and with the version of the manifest.
+
+## License
+
+MetroTunes is free software under the [GNU General Public License v3.0](LICENSE):
+you may use, change and share it, and if you publish a changed version you publish its source under the same license.
+It comes with no warranty.
+
+Not affiliated with Google, YouTube, Nokia or MixRadio.

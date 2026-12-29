@@ -1,0 +1,14 @@
+<svg width="169.9" height="20" viewBox="0 0 1699 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="platform: Windows Phone 8.1">
+  <title>platform: Windows Phone 8.1</title>
+  <g>
+    <rect fill="#1c1c1c" width="571" height="200"/>
+    <rect fill="#ff2e80" x="571" width="1128" height="200"/>
+  </g>
+  <g aria-hidden="true" text-anchor="start" font-family="Verdana,DejaVu Sans,sans-serif" font-size="110">
+    <text x="60" y="148" textLength="471" fill="#000" opacity="0.1">platform</text>
+    <text x="50" y="138" textLength="471" fill="#fff">platform</text>
+    <text x="626" y="148" textLength="1028" fill="#000" opacity="0.1">Windows Phone 8.1</text>
+    <text x="616" y="138" textLength="1028" fill="#fff">Windows Phone 8.1</text>
+  </g>
+  
+</svg>

@@ -1,0 +1,14 @@
+<svg width="101.8" height="20" viewBox="0 0 1018 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="license: GPL-3.0">
+  <title>license: GPL-3.0</title>
+  <g>
+    <rect fill="#1c1c1c" width="476" height="200"/>
+    <rect fill="#ff2e80" x="476" width="542" height="200"/>
+  </g>
+  <g aria-hidden="true" text-anchor="start" font-family="Verdana,DejaVu Sans,sans-serif" font-size="110">
+    <text x="60" y="148" textLength="376" fill="#000" opacity="0.1">license</text>
+    <text x="50" y="138" textLength="376" fill="#fff">license</text>
+    <text x="531" y="148" textLength="442" fill="#000" opacity="0.1">GPL-3.0</text>
+    <text x="521" y="138" textLength="442" fill="#fff">GPL-3.0</text>
+  </g>
+  
+</svg>
