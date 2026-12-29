@@ -94,8 +94,7 @@ namespace MetroTunes
                 Screensaver.IdleDelay = TimeSpan.FromSeconds(Screensaver.DelayChoices[(at + 1) % Screensaver.DelayChoices.Length]);
                 delay.Content = "screensaver after: " + Screensaver.DelayText(Screensaver.IdleDelay);
             };
-            var v = Windows.ApplicationModel.Package.Current.Id.Version;
-            Get<TextBlock>("VersionNote").Text = "metrotunes " + v.Major + "." + v.Minor + " for windows phone 8.1";
+            Get<Button>("AboutLink").Click += (s, e) => OpenAbout();
         }
 
         private void Switch(string name, bool on, Action<bool> changed)

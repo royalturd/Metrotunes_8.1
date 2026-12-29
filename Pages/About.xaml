@@ -1,0 +1,21 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="Black">
+    <!-- Version, updates and the error log. Opened from settings. -->
+    <Grid.RowDefinitions><RowDefinition Height="50" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    [top metrotunes]
+    <TextBlock Grid.Row="1" Text="about" Style="{StaticResource PageTitle}" />
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Hidden">
+        <StackPanel Margin="19,0,19,30">
+            <TextBlock x:Name="VersionText" Style="{StaticResource L}" />
+            <TextBlock Text="UPDATES" Style="{StaticResource Section}" />
+            <ToggleSwitch x:Name="UpdatesSwitch" Header="tell me about updates" />
+            <TextBlock Style="{StaticResource Note}" FontSize="15" Text="looks on github once a day, when the app opens." />
+            <Button x:Name="CheckButton" Content="check now" Style="{StaticResource Box}" Width="167" Margin="0,14,0,0" />
+            <TextBlock x:Name="CheckText" Style="{StaticResource Note}" FontSize="15" Margin="0,8,0,0" />
+            <TextBlock Text="SOMETHING WRONG?" Style="{StaticResource Section}" />
+            <Button x:Name="LogButton" Content="send error log" Style="{StaticResource Box}" Width="167" />
+            <TextBlock Style="{StaticResource Note}" FontSize="15" Margin="0,8,0,0" Text="you see it first. nothing is sent by itself." />
+        </StackPanel>
+    </ScrollViewer>
+</Grid>

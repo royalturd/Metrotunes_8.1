@@ -38,7 +38,9 @@
             <ToggleSwitch x:Name="SaverLyricsSwitch" Header="synced lyrics on the screensaver" />
             <TextBlock Text="LOCAL MUSIC" Style="{StaticResource Section}" />
             <ToggleSwitch x:Name="PhoneSwitch" Header="look for music on this phone" />
-            <TextBlock x:Name="VersionNote" Style="{StaticResource Note}" Margin="0,24,0,0" />
+            <Button x:Name="AboutLink" Style="{StaticResource Link}" Margin="0,26,0,0">
+                <StackPanel><TextBlock Text="about" Style="{StaticResource L}" /><TextBlock Text="version, updates, error log" Style="{StaticResource G}" /></StackPanel>
+            </Button>
         </StackPanel>
     </ScrollViewer>
 </Grid>

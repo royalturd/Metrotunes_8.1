@@ -11,7 +11,7 @@ using Windows.UI.Xaml.Controls;
 
 namespace MetroTunes
 {
-    /// <summary>What's new in an update, and the error log.</summary>
+    /// <summary>The about page, what's new in an update, and the error log.</summary>
     public sealed partial class App
     {
         private const string Repo = "https://github.com/royalturd/Metrotunes_8.1";
@@ -48,6 +48,35 @@ namespace MetroTunes
                 await Launcher.LaunchUriAsync(new Uri(url));
             };
             ((Button)page.FindName("SkipButton")).Click += (s, e) => { Updates.Skip(release); Show("UpdateNote", false); Close(page); };
+            Open(page);
+        }
+
+        // ---- about
+
+        private void OpenAbout()
+        {
+            var page = NewPage("About");
+            ((TextBlock)page.FindName("VersionText")).Text = "metrotunes " + Updates.Installed.ToString(3);
+            var updates = (ToggleSwitch)page.FindName("UpdatesSwitch");
+            updates.IsOn = Updates.Enabled;
+            updates.Toggled += (s, e) => { Updates.Enabled = updates.IsOn; ShowUpdateNote(); };
+            var check = (Button)page.FindName("CheckButton");
+            var note = (TextBlock)page.FindName("CheckText");
+            check.Click += async (s, e) =>
+            {
+                check.IsEnabled = false;
+                note.Text = "checking...";
+                try
+                {
+                    var release = await Updates.CheckAsync();
+                    note.Text = release.IsNewer ? release.Name + " is out." : "up to date.";
+                    if (release.IsNewer && _pages.Count > 0 && _pages[_pages.Count - 1] == page) OpenUpdate(release);
+                    ShowUpdateNote();
+                }
+                catch (Exception ex) { ErrorLog.Append(ex); note.Text = "couldn't check. look at your connection, then try again."; }
+                check.IsEnabled = true;
+            };
+            ((Button)page.FindName("LogButton")).Click += (s, e) => OpenErrorLog();
             Open(page);
         }
 
