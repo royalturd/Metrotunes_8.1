@@ -11,9 +11,9 @@ function Assert-Tool($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($L
 New-Item obj -ItemType Directory -Force | Out-Null
 $out = if ($Test) { 'MetroTunes81-test.appx' } else { 'MetroTunes81.appx' }
 $common = @('/nologo','/noconfig','/nostdlib+','/optimize+','/langversion:7.3','/platform:anycpu') + ($refs | % { "/reference:$_" })
-$sources = @(Get-ChildItem *.cs | ? Name -notin 'AudioTask.cs','Joined.cs' | % Name) + @(Get-ChildItem Core\*.cs | ? { -not ($Public -and $_.Name -like '*.local.cs') } | % { "Core\$($_.Name)" })
+$sources = @(Get-ChildItem *.cs | ? Name -notin 'AudioTask.cs','Joined.cs','Listen.cs' | % Name) + @(Get-ChildItem Core\*.cs | ? { -not ($Public -and $_.Name -like '*.local.cs') } | % { "Core\$($_.Name)" })
 $define = if ($Test) { @('/define:TEST') } else { @() }
-& $csc $common /define:TASK /target:winmdobj $define /out:obj\MetroTunes.Audio.winmdobj AudioTask.cs Joined.cs Shared.cs; Assert-Tool csc
+& $csc $common /define:TASK /target:winmdobj $define /out:obj\MetroTunes.Audio.winmdobj AudioTask.cs Joined.cs Listen.cs Shared.cs; Assert-Tool csc
 & $exp ($refs | % { "/reference:$_" }) /out:pkg\MetroTunes.Audio.winmd obj\MetroTunes.Audio.winmdobj; Assert-Tool winmdexp
 & $csc $common $define /target:appcontainerexe (Get-ChildItem Pages\*.xaml | % { "/resource:Pages\$($_.Name),$($_.Name)" }) /out:pkg\MetroTunes81.exe $sources; Assert-Tool csc
 Remove-Item pkg\resources.pri -ErrorAction SilentlyContinue

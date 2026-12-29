@@ -1,0 +1,80 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="Black">
+    <!-- "your year in music", from what was played on this phone -->
+    <Grid.RowDefinitions><RowDefinition Height="50" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    [top metrotunes]
+    <TextBlock x:Name="YearTitle" Grid.Row="1" Style="{StaticResource PageTitle}" Margin="17,4,0,0" />
+    <Pivot x:Name="Tabs" Grid.Row="2" Margin="0,-14,0,0" HeaderTemplate="{StaticResource SmallTabHeader}">
+        <PivotItem Header="overview" Margin="19,6,19,0">
+            <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                <StackPanel Margin="0,0,0,28">
+                    <StackPanel x:Name="Numbers" Visibility="Collapsed">
+                        <!-- shrinks when the number gets long -->
+                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="-4,0,0,0">
+                            <TextBlock x:Name="MinutesText" FontFamily="Segoe WP" FontWeight="Black" FontSize="102" CharacterSpacing="-50" LineHeight="94" LineStackingStrategy="BlockLineHeight" />
+                        </Viewbox>
+                        <TextBlock x:Name="MinutesLabel" Style="{StaticResource L}" Margin="0,-4,0,0" />
+                        <Grid Margin="0,20,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock x:Name="SongsText" FontFamily="Segoe WP Light" FontSize="36" />
+                                <TextBlock x:Name="SongsLabel" Style="{StaticResource G}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock x:Name="ArtistsText" FontFamily="Segoe WP Light" FontSize="36" />
+                                <TextBlock x:Name="ArtistsLabel" Style="{StaticResource G}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock x:Name="PlaysText" FontFamily="Segoe WP Light" FontSize="36" />
+                                <TextBlock x:Name="PlaysLabel" Style="{StaticResource G}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock x:Name="EmptyText" Style="{StaticResource Note}" Margin="0,24,0,0" />
+                        <StackPanel x:Name="Highlights">
+                            <StackPanel x:Name="TopArtist">
+                                <TextBlock Text="MOST PLAYED ARTIST" Style="{StaticResource Section}" Margin="0,24,0,4" />
+                                <Button x:Name="ArtistButton" Style="{StaticResource Link}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="80" Height="80" Background="{StaticResource Accent}"><Image x:Name="ArtistArt" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                                        <StackPanel Margin="13,0,0,0" VerticalAlignment="Center" Width="260">
+                                            <TextBlock x:Name="ArtistName" Style="{StaticResource L}" />
+                                            <TextBlock x:Name="ArtistInfo" Style="{StaticResource G}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock Text="MOST PLAYED SONG" Style="{StaticResource Section}" Margin="0,18,0,4" />
+                            <Button x:Name="SongButton" Style="{StaticResource Link}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="80" Height="80" Background="{StaticResource Accent}"><Image x:Name="SongArt" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                                    <StackPanel Margin="13,0,0,0" VerticalAlignment="Center" Width="260">
+                                        <TextBlock x:Name="SongName" Style="{StaticResource L}" />
+                                        <TextBlock x:Name="SongInfo" Style="{StaticResource G}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Button>
+                            <TextBlock x:Name="SinceText" Style="{StaticResource Note}" Margin="0,16,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                    <!-- other years, when there are any -->
+                    <StackPanel x:Name="OtherYears" Margin="0,16,0,0" />
+                </StackPanel>
+            </ScrollViewer>
+        </PivotItem>
+        <PivotItem Header="artists" Margin="19,6,19,0">
+            <Grid>
+                <ListView x:Name="ArtistList" Style="{StaticResource Rows}" ItemTemplate="{StaticResource RowRank}" />
+                <TextBlock x:Name="ArtistsEmpty" Text="the artists you play most show up here." Style="{StaticResource Note}" Visibility="Collapsed" />
+            </Grid>
+        </PivotItem>
+        <PivotItem Header="songs" Margin="19,6,19,0">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                <Button x:Name="PlayAll" Content="play all" Style="{StaticResource Box}" Width="167" Margin="0,0,0,16" Visibility="Collapsed" />
+                <ListView x:Name="SongList" Grid.Row="1" Style="{StaticResource Rows}" ItemTemplate="{StaticResource RowRank}" />
+                <TextBlock x:Name="SongsEmpty" Grid.Row="1" Text="the songs you play most show up here." Style="{StaticResource Note}" Visibility="Collapsed" />
+            </Grid>
+        </PivotItem>
+    </Pivot>
+</Grid>

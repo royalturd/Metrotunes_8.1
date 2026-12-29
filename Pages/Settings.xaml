@@ -38,6 +38,10 @@
             <ToggleSwitch x:Name="SaverLyricsSwitch" Header="synced lyrics on the screensaver" />
             <TextBlock Text="LOCAL MUSIC" Style="{StaticResource Section}" />
             <ToggleSwitch x:Name="PhoneSwitch" Header="look for music on this phone" />
+            <TextBlock Text="PLAY HISTORY" Style="{StaticResource Section}" />
+            <ToggleSwitch x:Name="HistorySwitch" Header="save what i play" />
+            <TextBlock x:Name="HistoryNote" Style="{StaticResource Note}" FontSize="15" Text="used for your year in music. it stays on this phone." />
+            <Button x:Name="ClearHistory" Content="clear history" Style="{StaticResource Box}" Width="167" Margin="0,14,0,0" />
             <Button x:Name="AboutLink" Style="{StaticResource Link}" Margin="0,26,0,0">
                 <StackPanel><TextBlock Text="about" Style="{StaticResource L}" /><TextBlock Text="version, updates, error log" Style="{StaticResource G}" /></StackPanel>
             </Button>

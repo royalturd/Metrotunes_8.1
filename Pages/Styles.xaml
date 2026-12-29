@@ -202,6 +202,21 @@
     <DataTemplate x:Key="TabHeader">
         <TextBlock Text="{Binding}" FontFamily="Segoe WP Light" FontSize="57" />
     </DataTemplate>
+    <DataTemplate x:Key="SmallTabHeader">
+        <TextBlock Text="{Binding}" FontFamily="Segoe WP SemiLight" FontSize="25.5" />
+    </DataTemplate>
+    <DataTemplate x:Key="RowRank">
+        <Grid Height="70" Background="Transparent">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="38" /><ColumnDefinition Width="70" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Rank}" FontFamily="Segoe WP Light" FontSize="24" Margin="0,13,0,0" />
+            <Border Grid.Column="1" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{StaticResource Accent}"><Image Source="{Binding Picture}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+            <StackPanel Grid.Column="2" Margin="0,7,0,0">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource N}" FontFamily="Segoe WP" FontWeight="Bold" />
+                <TextBlock Text="{Binding Detail}" Style="{StaticResource G}" />
+            </StackPanel>
+            <TextBlock Grid.Column="3" Text="{Binding Count}" Style="{StaticResource G}" Margin="10,18,0,0" />
+        </Grid>
+    </DataTemplate>
     <DataTemplate x:Key="RowLog">
         <StackPanel Margin="0,8,0,4">
             <TextBlock Text="{Binding Time}" Style="{StaticResource G}" FontSize="13" />

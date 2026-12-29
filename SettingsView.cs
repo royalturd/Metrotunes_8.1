@@ -94,6 +94,7 @@ namespace MetroTunes
                 Screensaver.IdleDelay = TimeSpan.FromSeconds(Screensaver.DelayChoices[(at + 1) % Screensaver.DelayChoices.Length]);
                 delay.Content = "screensaver after: " + Screensaver.DelayText(Screensaver.IdleDelay);
             };
+            FillHistorySettings();
             Get<Button>("AboutLink").Click += (s, e) => OpenAbout();
         }
 

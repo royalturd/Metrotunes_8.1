@@ -30,7 +30,7 @@ namespace MetroTunes.Audio
         private const string Agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
         private const string Fields = "playabilityStatus.status,streamingData.adaptiveFormats.itag,streamingData.adaptiveFormats.url";
 
-        private sealed class Song { public string Id, Title, Artist, Thumb; }
+        private sealed class Song { public string Id, Title, Artist, ArtistId, Thumb, Length; }
 
         // A cancelled task lives on for a while beside the one started in its place: only the newest one acts.
         private static AudioTask _live;
@@ -53,6 +53,8 @@ namespace MetroTunes.Audio
         private JoinedStream _joined;
         private JoinedStream.Entry _entry;   // the song heard now, when joined
         private ThreadPoolTimer _follow;
+        private readonly Listen _listen = new Listen();
+        private Listen.Heard _heard;   // what "your year in music" counts now
 
         public void Run(IBackgroundTaskInstance taskInstance)
         {
@@ -105,6 +107,7 @@ namespace MetroTunes.Audio
                 if (Dead) return;
                 var playing = s.CurrentState == MediaPlayerState.Playing;
                 Log.Write("player " + s.CurrentState);
+                var counted = _listen.Update(_heard, playing);
                 _controls.PlaybackStatus = playing ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Paused;
                 if (playing) Settings.Set("state", "playing");
                 else if (s.CurrentState == MediaPlayerState.Paused && Settings.Text("state") == "playing") { Settings.Set("state", "paused"); SavePosition(); }
@@ -136,7 +139,23 @@ namespace MetroTunes.Audio
             SavePosition();
             Settings.Set("state", "paused");
             if (_beat != null) _beat.Cancel();
-            _deferral.Complete();
+            FinishCounting();
+        }
+
+        /// <summary>Saves what was heard of the last song, then lets the task end.</summary>
+        private async void FinishCounting()
+        {
+            try { await _listen.Update(_heard, false); }
+            finally { _deferral.Complete(); }
+        }
+
+        /// <summary>A new play of a song begins.</summary>
+        private void Count(Song song, bool playing)
+        {
+            double length = 0;
+            foreach (var part in (song.Length ?? "").Split(':')) { int n; length = int.TryParse(part, out n) ? length * 60 + n : 0; }
+            _heard = new Listen.Heard { Id = song.Id, Title = song.Title, Artist = song.Artist, ArtistId = song.ArtistId, Thumb = song.Thumb, Length = length };
+            var counted = _listen.Update(_heard, playing);
         }
 
         private void Beat()
@@ -146,6 +165,7 @@ namespace MetroTunes.Audio
             if (Settings.Text("state") == "playing") SavePosition();
             Sleep();
             Prepare();
+            _listen.Look();
             if (_beats++ % 12 == 0) Log.Write("alive, " + BackgroundMediaPlayer.Current.CurrentState + " at " + TimeSpan.FromSeconds(Math.Max(0, Position())).ToString("mm\\:ss") + Memory());
         }
 
@@ -226,7 +246,7 @@ namespace MetroTunes.Audio
             Settings.Set("base", JoinedStream.ToTime(entry.Base).TotalSeconds);
             Settings.Set("length", entry.Source.Seconds);
             Settings.Set("pos", Math.Max(0, Position()));
-            if (at >= 0) { _index = at; Settings.Set("index", at); Announce(_queue[at]); Remember(); }
+            if (at >= 0) { _index = at; Settings.Set("index", at); Announce(_queue[at]); Remember(); Count(_queue[at], BackgroundMediaPlayer.Current.CurrentState == MediaPlayerState.Playing); }
             Log.Write("went on to song " + at + " without a stop" + Memory());
             if (Settings.Long("sleep_at") == -1) { Settings.Set("sleep_at", 0L); BackgroundMediaPlayer.Current.Pause(); }   // it was too late to take this song out
             StopFollowing();
@@ -326,7 +346,7 @@ namespace MetroTunes.Audio
             foreach (var v in JsonArray.Parse(await FileIO.ReadTextAsync(file)))
             {
                 var o = v.GetObject();
-                list.Add(new Song { Id = o.GetNamedString("id"), Title = o.GetNamedString("title"), Artist = o.GetNamedString("artist"), Thumb = VideoThumb.WithoutBars(o.GetNamedString("thumb")) });
+                list.Add(new Song { Id = o.GetNamedString("id"), Title = o.GetNamedString("title"), Artist = o.GetNamedString("artist"), ArtistId = o.GetNamedString("artistId", ""), Length = o.GetNamedString("length", ""), Thumb = VideoThumb.WithoutBars(o.GetNamedString("thumb")) });
             }
             _queue = list;
         }
@@ -370,6 +390,7 @@ namespace MetroTunes.Audio
             Settings.Set("pos", from);
             _controls.PlaybackStatus = MediaPlaybackStatus.Changing;
             Announce(song);
+            if (_failures == 0 || _heard == null || _heard.Id != song.Id) Count(song, false);   // else another try of the same play
             BackgroundMediaPlayer.Current.Pause();
             if (_joined != null) _joined.Stop();
             _joined = null;

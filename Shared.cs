@@ -8,6 +8,9 @@ namespace MetroTunes
     /// <summary>LocalSettings, which the app and the audio task share. Compiled into both.</summary>
     internal static class Settings
     {
+        /// <summary>A line for each play, from the audio task to the app.</summary>
+        public const string PlaysFile = "plays.log";
+
         private static object Get(string key) { return ApplicationData.Current.LocalSettings.Values[key]; }
         public static void Set(string key, object value) { ApplicationData.Current.LocalSettings.Values[key] = value; }
         public static string Text(string key) { return Get(key) as string ?? ""; }

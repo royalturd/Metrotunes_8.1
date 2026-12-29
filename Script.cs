@@ -66,6 +66,7 @@ namespace MetroTunes
                     else if (what == "shot") await ShotAsync(arg);
                     else if (what == "settings") OpenSettings(arg == "audio");
                     else if (what == "info") OpenInfo();
+                    else if (what == "year") OpenYear(arg == "" ? DateTime.Now.Year : int.Parse(arg));
                     else if (what == "about") OpenAbout();
                     else if (what == "check") { var r = await Core.Updates.CheckAsync(); Log.Write("  release " + r.Name + ", " + r.Changes.Count + " changes"); OpenUpdate(r); }
                     else if (what == "note") { _update = new Core.Release { Version = new Version(1, 1, 0) }; Get<TextBlock>("UpdateText").Text = "metrotunes 1.1.0 is out"; Show("UpdateNote", true); }

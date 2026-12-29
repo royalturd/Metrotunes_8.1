@@ -103,7 +103,7 @@ namespace MetroTunes
             WireTop(_root);
             Get<Grid>("TopHome").Opacity = 0.35;   // already there
             Get<Grid>("Menu").Tapped += (s, e) => HideMenu();
-            Get<Grid>("HomeMenu").Tapped += (s, e) => ShowMenu(new Choice("sleep timer", ChooseSleep), new Choice("audio settings", () => OpenSettings(true)), new Choice("audio info", OpenInfo));
+            Get<Grid>("HomeMenu").Tapped += (s, e) => ShowMenu(new Choice("sleep timer", ChooseSleep), new Choice("audio settings", () => OpenSettings(true)), new Choice("audio info", OpenInfo), new Choice("your year in music", () => OpenYear(DateTime.Now.Year)));
             Get<Grid>("PlayerMenu").Tapped += (s, e) => ShowPlayerMenu();
             Get<Button>("SettingsButton").Click += (s, e) => OpenSettings(false);
             Get<Button>("HelpButton").Click += async (s, e) => { await Launcher.LaunchUriAsync(new Uri(Repo)); };
