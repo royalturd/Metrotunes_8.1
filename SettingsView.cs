@@ -60,10 +60,11 @@ namespace MetroTunes
                 else if (Google.SignedIn) SignOut();
                 else StartSignIn();
             };
+            Get<Button>("OwnClient").Click += (s, e) => { ShowAccount("Enter the id and secret of your own Google client (type \"TVs and Limited Input devices\")."); Show("ClientPanel", true); Show("OwnClient", false); };
             Get<Button>("ClientSave").Click += (s, e) =>
             {
                 string id = Get<TextBox>("ClientId").Text.Trim(), secret = Get<PasswordBox>("ClientSecret").Password.Trim();
-                if (id == "" || secret == "") { ShowAccount("Enter both the client id and the client secret."); return; }
+                if (id == "" || secret == "") { ShowAccount("Enter both the client id and the client secret."); Show("ClientPanel", true); Show("OwnClient", false); return; }
                 Google.ClientId = id;
                 Google.ClientSecret = secret;
                 StartSignIn();
@@ -117,6 +118,8 @@ namespace MetroTunes
                 : "This version has no Google client of its own. To sign in, enter one of yours (Google Cloud, type \"TVs and Limited Input devices\"). Everything else works without it.");
             Get<Button>("AccountButton").Content = SigningIn ? "cancel" : signedIn ? "sign out" : "sign in";
             Show("AccountButton", signedIn || SigningIn || Google.IsConfigured);
+            // Google limits how many people can use the built-in client, so anyone can enter their own.
+            Show("OwnClient", !signedIn && !SigningIn && Google.IsConfigured);
         }
 
         private void CancelSignIn()

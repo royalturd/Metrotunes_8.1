@@ -1,9 +1,8 @@
 namespace MetroTunes.Core
 {
     /// <summary>
-    /// A Google OAuth client built into the app. Release builds ship without one (Fill is never
-    /// implemented), so Id and Secret are empty and users who want to sign in enter their own
-    /// client on the sign-in page. The app works without signing in.
+    /// The Google client built into the app. The file with it is not in git; without that file, users enter
+    /// their own to sign in. The app works without signing in.
     /// </summary>
     internal static partial class GoogleClient
     {

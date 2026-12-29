@@ -1,6 +1,6 @@
 # Builds MetroTunes for Windows Phone 8.1 with the 8.1 SDK and Roslyn only (no Visual Studio 2013).
 # -Test adds Script.cs, which lets the PC drive the app. Do not hand out a test build.
-# Core\GoogleClient.local.cs (not in git) is a Google client for sign-in; -Public leaves it out.
+# Core\GoogleClient.local.cs (not in git) is a Google client for sign-in. Every build has it when the file is there.
 param([switch]$Test, [switch]$Public)
 $ErrorActionPreference = 'Stop'; Set-Location $PSScriptRoot
 $pf = ${env:ProgramFiles(x86)}; $kit = "$pf\Windows Kits\8.1\bin\x86"
@@ -11,7 +11,7 @@ function Assert-Tool($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($L
 New-Item obj -ItemType Directory -Force | Out-Null
 $out = if ($Test) { 'MetroTunes81-test.appx' } else { 'MetroTunes81.appx' }
 $common = @('/nologo','/noconfig','/nostdlib+','/optimize+','/langversion:7.3','/platform:anycpu') + ($refs | % { "/reference:$_" })
-$sources = @(Get-ChildItem *.cs | ? Name -notin 'AudioTask.cs','Joined.cs','Listen.cs' | % Name) + @(Get-ChildItem Core\*.cs | ? { -not ($Public -and $_.Name -like '*.local.cs') } | % { "Core\$($_.Name)" })
+$sources = @(Get-ChildItem *.cs | ? Name -notin 'AudioTask.cs','Joined.cs','Listen.cs' | % Name) + @(Get-ChildItem Core\*.cs | % { "Core\$($_.Name)" })
 $define = if ($Test) { @('/define:TEST') } else { @() }
 & $csc $common /define:TASK /target:winmdobj $define /out:obj\MetroTunes.Audio.winmdobj AudioTask.cs Joined.cs Listen.cs Shared.cs; Assert-Tool csc
 & $exp ($refs | % { "/reference:$_" }) /out:pkg\MetroTunes.Audio.winmd obj\MetroTunes.Audio.winmdobj; Assert-Tool winmdexp

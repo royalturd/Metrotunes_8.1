@@ -43,11 +43,13 @@ These are mockups. The songs, artists and covers in them are made up.
 
 ## Install
 
-For Windows Phone 8.1 phones that are developer unlocked. Get `MetroTunes81_1.0.0.0.appx` from [Releases](https://github.com/royalturd/Metrotunes_8.1/releases) and install it from a PC with the Application Deployment tool of the Windows Phone 8.1 SDK. The app is signed with `MetroTunes81_1.0.0.0.cer`. If the phone refuses the app, open that file on the phone to install the certificate, then try again.
+For Windows Phone 8.1 phones that are developer unlocked. Get `MetroTunes81_1.1.1.0.appx` from [Releases](https://github.com/royalturd/Metrotunes_8.1/releases) and install it from a PC with the Application Deployment tool of the Windows Phone 8.1 SDK. The app is signed with `MetroTunes81_1.1.1.0.cer`. If the phone refuses the app, open that file on the phone to install the certificate, then try again.
 
-The release has no Google client in it. To sign in, enable YouTube Data API v3 in Google Cloud Console, create an OAuth client of type "TVs and Limited Input devices", and enter its ID and secret in settings. Everything else works without it.
+Signing in is optional and adds your liked songs, playlists and thumbs up. In settings, tap sign in, scan the QR code with another device and enter the code shown.
 
-> **Google's "unverified app" warning.** Google has not verified the client you make, so while signing in you will see a page saying **Google hasn't verified this app**. That is expected: it is your own client. Check that it shows the name you gave it, then choose **Advanced** (or **Continue**) to go on. Never go on for a client you didn't make yourself.
+> **Google's "unverified app" warning.** Google has not verified MetroTunes, so while signing in you will see a page saying **Google hasn't verified this app**. Check that it names MetroTunes, then choose **Advanced** (or **Continue**) to go on. Until Google verifies it, only 100 people can sign in this way. If Google refuses, use your own client.
+
+To use your own Google client, enable YouTube Data API v3 in Google Cloud Console and create an OAuth client of type "TVs and Limited Input devices". Then tap "use your own client" in settings and enter its ID and secret.
 
 ## Build
 
@@ -61,7 +63,7 @@ Then install `MetroTunes81.appx` on a developer-unlocked phone with the SDK's Ap
 
 If songs don't start after an update, play something in another music app for a moment; restarting the phone doesn't help. Windows Phone can block the sound of an app that was replaced while it was the last one to play. The first song after an install can take about ten seconds to start.
 
-`.\build.ps1 -Test` makes a build that the PC can drive for testing. It is not for sharing. `-Public` makes the release: without your own Google client, and with the version of the manifest.
+`.\build.ps1 -Test` makes a build that the PC can drive for testing. It is not for sharing. `-Public` makes the release, with the version of the manifest. Both include the Google client in `Core\GoogleClient.local.cs`, if you have that file.
 
 ## License
 

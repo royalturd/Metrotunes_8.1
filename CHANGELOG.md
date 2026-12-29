@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 (2026-12-30)
+
+### Added
+- **Sign in without your own Google client**: tap sign in, scan the QR code and enter the code. Google shows an
+  "unverified app" warning, and allows 100 people until it has verified MetroTunes.
+- **Use your own client**: still possible, with a link on the sign-in page.
+
 ## 1.1.0 (2026-12-30)
 
 ### Added
