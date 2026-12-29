@@ -17,6 +17,32 @@ namespace MetroTunes
         public static bool Flag(string key) { var v = Get(key); return v is bool && (bool)v; }
     }
 
+    internal static class VideoThumb
+    {
+        /// <summary>
+        /// The link to another size of a video's thumbnail. hqdefault, sddefault and default have black bars
+        /// built in; mqdefault (always there) and hq720 (not for every video) don't. Null for other pictures
+        /// and for signed links (?sqp=), which are already cropped.
+        /// </summary>
+        public static string Sized(string url, string size)
+        {
+            if (url == null || url.IndexOf("ytimg.com/vi/", StringComparison.OrdinalIgnoreCase) < 0 || url.IndexOf('?') >= 0) return null;
+            var slash = url.LastIndexOf('/');
+            switch (url.Substring(slash + 1))
+            {
+                case "default.jpg":
+                case "0.jpg":
+                case "mqdefault.jpg":
+                case "hqdefault.jpg":
+                case "sddefault.jpg":
+                    return url.Substring(0, slash + 1) + size + ".jpg";
+                default: return null;
+            }
+        }
+
+        public static string WithoutBars(string url) { return Sized(url, "mqdefault") ?? url; }
+    }
+
     /// <summary>A small log file per process, started afresh when it gets big.</summary>
     internal static class Log
     {

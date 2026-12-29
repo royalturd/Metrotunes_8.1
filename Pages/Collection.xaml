@@ -10,7 +10,7 @@
                 <ListView.Header>
                     <Grid Height="166" Margin="0,0,0,16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="166" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <Border Background="{StaticResource Accent}"><Image x:Name="Cover" Stretch="UniformToFill" /></Border>
+                        <Border Background="{StaticResource Accent}"><Image x:Name="Cover" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
                         <StackPanel Grid.Column="1" Margin="10,-4,0,0">
                             <TextBlock x:Name="Name" Style="{StaticResource B}" TextWrapping="Wrap" LineHeight="28" LineStackingStrategy="BlockLineHeight" MaxHeight="56" />
                             <TextBlock x:Name="Note" Style="{StaticResource G}" TextWrapping="Wrap" MaxHeight="44" />

@@ -326,7 +326,7 @@ namespace MetroTunes.Audio
             foreach (var v in JsonArray.Parse(await FileIO.ReadTextAsync(file)))
             {
                 var o = v.GetObject();
-                list.Add(new Song { Id = o.GetNamedString("id"), Title = o.GetNamedString("title"), Artist = o.GetNamedString("artist"), Thumb = o.GetNamedString("thumb") });
+                list.Add(new Song { Id = o.GetNamedString("id"), Title = o.GetNamedString("title"), Artist = o.GetNamedString("artist"), Thumb = VideoThumb.WithoutBars(o.GetNamedString("thumb")) });
             }
             _queue = list;
         }

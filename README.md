@@ -27,6 +27,7 @@ These are mockups. The songs, artists and covers in them are made up.
 - [ ] Test thumbs up/down on a phone
 - [ ] Check the live tile on the start screen in all three sizes
 - [ ] Find a way around Windows blocking the sound after an update (see [Build](#build))
+- [x] Remove the black bars on covers made from YouTube video thumbnails
 - [x] First release
 
 

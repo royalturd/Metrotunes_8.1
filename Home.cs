@@ -97,7 +97,7 @@ namespace MetroTunes
         private static async void ShowTile(Image image, Song song)
         {
             image.Tag = song;
-            var picture = song == null ? null : song.IsLocal ? await song.FileArtAsync(120) : Picture(song.Thumb);
+            var picture = song == null ? null : song.IsLocal ? await song.FileArtAsync(120) : Picture(song.Thumb, 180);
             if (image.Tag == song) image.Source = picture;
         }
 

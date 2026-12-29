@@ -180,7 +180,7 @@
     <DataTemplate x:Key="Row62">
         <Grid Height="62" Margin="0,0,0,11" Background="Transparent">
             <Grid.ColumnDefinitions><ColumnDefinition Width="62" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Border Background="{StaticResource Empty}"><Image Source="{Binding Picture}" Stretch="UniformToFill" /></Border>
+            <Border Background="{StaticResource Empty}"><Image Source="{Binding Picture}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
             <StackPanel Grid.Column="1" Margin="10,-3,0,0">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource L}" Foreground="{Binding TitleBrush}" />
                 <TextBlock Text="{Binding Detail}" Style="{StaticResource G}" Margin="0,-3,0,0" />
@@ -190,7 +190,7 @@
     <DataTemplate x:Key="Row100">
         <Grid Height="100" Margin="0,0,0,10" Background="Transparent">
             <Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Border Background="{StaticResource Accent}"><Image Source="{Binding Picture}" Stretch="UniformToFill" /></Border>
+            <Border Background="{StaticResource Accent}"><Image Source="{Binding Picture}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
             <StackPanel Grid.Column="1" Margin="10,16,0,0">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource B}" Foreground="{Binding TitleBrush}" />
                 <TextBlock Text="{Binding Detail}" Style="{StaticResource N}" Margin="0,-2,0,0" />
@@ -223,7 +223,7 @@
     </DataTemplate>
     <DataTemplate x:Key="MixTile">
         <Grid Width="TILE" Height="TILE" Margin="0,0,10,10" Background="{StaticResource Accent}">
-            <Image Source="{Binding Picture}" Stretch="UniformToFill" />
+            <Image Source="{Binding Picture}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
             <Grid VerticalAlignment="Bottom" Height="48" Background="#99FF2E80">
                 <TextBlock Text="{Binding Title}" FontFamily="Segoe WP Semibold" FontSize="18.14" LineHeight="20" LineStackingStrategy="BlockLineHeight"
                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" Margin="10,0,8,0" VerticalAlignment="Center" />

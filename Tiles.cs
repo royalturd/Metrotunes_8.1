@@ -61,12 +61,12 @@ namespace MetroTunes
             _tileTimer.Start();
         }
 
-        private static Task<ImageSource> Remote(string url) { return Task.FromResult(Picture(Song.Sized(url, 226))); }
+        private static Task<ImageSource> Remote(string url) { return Task.FromResult(Picture(Song.Sized(url, 226), 226)); }
 
         /// <summary>A tile whose other side is one of many covers, with its name on it.</summary>
         private void AddCovers(string button, string name, Func<List<Func<Task<ImageSource>>>> covers)
         {
-            var image = new Image { Stretch = Stretch.UniformToFill };
+            var image = new Image { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var strip = new Border
             {
                 Background = new SolidColorBrush(Color.FromArgb(0xD9, 0xFF, 0x2E, 0x80)), Height = 34, VerticalAlignment = VerticalAlignment.Bottom,

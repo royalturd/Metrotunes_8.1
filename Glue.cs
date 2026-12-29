@@ -55,11 +55,22 @@ namespace MetroTunes
 
     internal static class Ui
     {
-        public static Uri Img(string url) { Uri u; return Uri.TryCreate(url ?? "", UriKind.Absolute, out u) ? u : null; }
+        public static Uri Img(string url) { Uri u; return Uri.TryCreate(VideoThumb.WithoutBars(url) ?? "", UriKind.Absolute, out u) ? u : null; }
+        /// <summary>Square picture loaded at a fixed size. Wide video thumbnails use the height, because the square shows their middle.</summary>
         public static BitmapImage Bitmap(string url, int width)
         {
             var u = Img(url);
-            return u == null ? null : new BitmapImage { DecodePixelWidth = Math.Max(1, Math.Min(width, 544)), UriSource = u };
+            if (u == null) return null;
+            var size = Math.Max(1, Math.Min(width, 544));
+            var sharp = VideoThumb.Sized(url, "hq720");
+            if (sharp == null) return new BitmapImage { DecodePixelWidth = size, UriSource = u };
+            var picture = new BitmapImage { DecodePixelHeight = size };
+            if (size <= 180) { picture.UriSource = u; return picture; }
+            ExceptionRoutedEventHandler missing = null;
+            missing = (s, e) => { picture.ImageFailed -= missing; picture.UriSource = u; };
+            picture.ImageFailed += missing;
+            picture.UriSource = new Uri(sharp);
+            return picture;
         }
         public static string Upper(string s) { return s == null ? "" : s.ToUpperInvariant(); }
         public static Visibility Show(bool b) { return b ? Visibility.Visible : Visibility.Collapsed; }

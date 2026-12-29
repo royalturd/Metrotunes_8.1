@@ -23,7 +23,8 @@ namespace MetroTunes
         public string Title { get; set; }
         public string Artist { get; set; }
         public string Length { get; set; }
-        public string Thumb { get; set; }
+        private string _thumb;
+        public string Thumb { get { return _thumb; } set { _thumb = VideoThumb.WithoutBars(value); } }
         public string Album { get; set; }
         public string ArtistId { get; set; }
         public string AlbumId { get; set; }
@@ -106,7 +107,7 @@ namespace MetroTunes
 
         public static string Sized(string url, int size)
         {
-            return string.IsNullOrEmpty(url) ? "" : Regex.Replace(url, "=w[0-9]+-h[0-9]+.*$", "=w" + size + "-h" + size + "-l90-rj");
+            return string.IsNullOrEmpty(url) ? "" : Regex.Replace(VideoThumb.WithoutBars(url), "=w[0-9]+-h[0-9]+.*$", "=w" + size + "-h" + size + "-l90-rj");
         }
 
         public static Song From(Track t)
@@ -160,7 +161,7 @@ namespace MetroTunes
         internal List<Song> Songs { get; private set; }
         private readonly string _picture;
 
-        public object Picture { get { return _cover != null ? _cover.Picture : _picture; } }
+        public object Picture { get { return _cover != null ? _cover.Picture : VideoThumb.Sized(_picture, "hq720") != null ? Ui.Bitmap(_picture, 320) : (object)_picture; } }
         public event PropertyChangedEventHandler PropertyChanged;
 
         internal Row(Item item, string title, string detail)

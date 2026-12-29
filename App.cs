@@ -496,7 +496,11 @@ namespace MetroTunes
             }
         }
 
-        private static ImageSource Picture(string url) { return string.IsNullOrEmpty(url) ? null : new BitmapImage(new Uri(url)); }
+        private static ImageSource Picture(string url, int size = 544)
+        {
+            if (string.IsNullOrEmpty(url)) return null;
+            return VideoThumb.Sized(url, "hq720") != null ? Ui.Bitmap(url, size) : new BitmapImage(new Uri(url));
+        }
 
         internal static double Seconds(string clock)
         {
