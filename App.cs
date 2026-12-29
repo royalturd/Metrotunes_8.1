@@ -81,6 +81,7 @@ namespace MetroTunes
             LoadMixes();
             LoadPhoneMusic();
             StartTiles();
+            ShowUpdateNote();
 #if TEST
             RunScript();
 #endif
@@ -105,7 +106,7 @@ namespace MetroTunes
             Get<Grid>("HomeMenu").Tapped += (s, e) => ShowMenu(new Choice("sleep timer", ChooseSleep), new Choice("audio settings", () => OpenSettings(true)), new Choice("audio info", OpenInfo));
             Get<Grid>("PlayerMenu").Tapped += (s, e) => ShowPlayerMenu();
             Get<Button>("SettingsButton").Click += (s, e) => OpenSettings(false);
-            Get<Button>("HelpButton").Click += async (s, e) => { await Launcher.LaunchUriAsync(new Uri("https://github.com/royalturd/Metrotunes_8.1")); };
+            Get<Button>("HelpButton").Click += async (s, e) => { await Launcher.LaunchUriAsync(new Uri(Repo)); };
             Get<Button>("Blur").Click += (s, e) => { Settings.Set("no_blur", !Settings.Flag("no_blur")); ShowSwitches(); ShowBack(); };
             WireSaver();
             Get<Button>("MoreFromArtist").Click += (s, e) => OpenArtistOf(Playing);
@@ -121,6 +122,7 @@ namespace MetroTunes
             WireHome();
             WireLyrics();
             WireSettings();
+            WireUpdateNote();
 
             var seek = Get<Grid>("Seek");
             seek.Tapped += (s, e) => { SeekTo(e.GetPosition(seek).X / seek.ActualWidth); };
@@ -141,7 +143,7 @@ namespace MetroTunes
             {
                 Log.Write(e.Visible ? "app visible" : "app hidden");
                 if (_timer == null) return;
-                if (e.Visible) { _visibleSince = DateTime.UtcNow.Ticks; _timer.Start(); _tileTimer.Start(); Refresh(); } else { _timer.Stop(); _tileTimer.Stop(); }
+                if (e.Visible) { _visibleSince = DateTime.UtcNow.Ticks; _timer.Start(); _tileTimer.Start(); Refresh(); if (Updates.Enabled) ShowUpdateNote(); } else { _timer.Stop(); _tileTimer.Stop(); }
             };
         }
 

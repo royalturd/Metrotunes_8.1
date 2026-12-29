@@ -21,6 +21,7 @@ These are mockups. The songs, artists and covers in them are made up.
 - [x] Only music in liked songs: normal videos are left out, with a switch in settings
 - [x] Blurred player background, sleep timer, audio info page
 - [x] Screensaver, and a choice of audio quality for Wi-Fi and mobile data
+- [x] A note on the home page when a new version is on GitHub
 
 ## To do
 

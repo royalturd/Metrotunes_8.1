@@ -144,6 +144,18 @@
                 </Grid>
             </PivotItem>
         </Pivot>
+        <!-- A newer version is out: tap for what's new, x hides it until the next daily check -->
+        <Grid x:Name="UpdateNote" Grid.Row="1" VerticalAlignment="Bottom" Height="64" Background="#2E2E2E" Visibility="Collapsed">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="6" /><ColumnDefinition Width="*" /><ColumnDefinition Width="58" /></Grid.ColumnDefinitions>
+            <Rectangle Fill="{StaticResource Accent}" />
+            <Button x:Name="UpdateOpen" Grid.Column="1" Style="{StaticResource Link}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                <StackPanel Margin="13,2,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="UpdateText" Style="{StaticResource N}" FontFamily="Segoe WP" FontWeight="Bold" />
+                    <TextBlock Text="tap to see what's new" Style="{StaticResource G}" FontSize="13" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="UpdateHide" Grid.Column="2" Style="{StaticResource Link}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">[icon close 18]</Button>
+        </Grid>
         <Grid Grid.Row="2" Background="#1F1F1F">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <Button x:Name="SettingsButton" Style="{StaticResource Round}" Width="40" Height="40" Margin="0,0,34,0">[icon gear 22]</Button>
