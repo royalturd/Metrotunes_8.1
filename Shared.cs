@@ -58,7 +58,7 @@ namespace MetroTunes
 
         public static async Task WriteAsync(string line)
         {
-            line = DateTime.Now.ToString("HH:mm:ss") + "  " + line + "\r\n";
+            line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + "  " + line + "\r\n";
             await Gate.WaitAsync();
             try
             {
@@ -68,6 +68,19 @@ namespace MetroTunes
             }
             catch (Exception) { }
             finally { Gate.Release(); }
+        }
+
+        /// <summary>One of the two logs; "" when there is none, or the other process is writing in it.</summary>
+        public static async Task<string> ReadAsync(string name)
+        {
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                try { return await FileIO.ReadTextAsync(await ApplicationData.Current.LocalFolder.GetFileAsync(name)); }
+                catch (System.IO.FileNotFoundException) { return ""; }
+                catch (Exception) { }
+                await Task.Delay(100);
+            }
+            return "";
         }
     }
 }

@@ -94,7 +94,7 @@ namespace MetroTunes
                 }
                 return picture;
             }
-            catch (Exception ex) { Log.Write("cover: 0x" + ex.HResult.ToString("X8") + " " + Title); return null; }
+            catch (Exception ex) { Log.Write("cover: 0x" + ex.HResult.ToString("X8")); return null; }
             finally { ArtGate.Release(); }
         }
 

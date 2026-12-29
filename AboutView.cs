@@ -11,7 +11,7 @@ using Windows.UI.Xaml.Controls;
 
 namespace MetroTunes
 {
-    /// <summary>What's new in an update, and the note on home.</summary>
+    /// <summary>What's new in an update, and the error log.</summary>
     public sealed partial class App
     {
         private const string Repo = "https://github.com/royalturd/Metrotunes_8.1";
@@ -49,6 +49,69 @@ namespace MetroTunes
             };
             ((Button)page.FindName("SkipButton")).Click += (s, e) => { Updates.Skip(release); Show("UpdateNote", false); Close(page); };
             Open(page);
+        }
+
+        // ---- error log
+
+        private string _report;     // set while the page is open
+        private bool _sharing;
+
+        private async void OpenErrorLog()
+        {
+            var page = NewPage("ErrorLog");
+            var phone = Phone();
+            ((TextBlock)page.FindName("PhoneText")).Text = phone;
+            Open(page);
+            var entries = LogReport.Entries(await Log.ReadAsync("app.txt"), await Log.ReadAsync("task.txt"), 20000);
+            ((ListView)page.FindName("Entries")).ItemsSource = entries;
+            ((FrameworkElement)page.FindName("EmptyText")).Visibility = Ui.Show(entries.Count == 0);
+            var status = (TextBlock)page.FindName("StatusText");
+            Button share = (Button)page.FindName("ShareButton"), report = (Button)page.FindName("ReportButton");
+            share.IsEnabled = report.IsEnabled = true;
+            share.Click += (s, e) =>
+            {
+                _report = LogReport.Compose(phone, entries);
+                try
+                {
+                    if (!_sharing) { DataTransferManager.GetForCurrentView().DataRequested += OnShare; _sharing = true; }
+                    DataTransferManager.ShowShareUI();
+                }
+                catch (Exception ex) { ErrorLog.Append(ex); status.Text = "couldn't open the share screen."; }
+            };
+            report.Click += async (s, e) =>
+            {
+                // 8.1 apps can't use the clipboard, so the errors go in the link, which can't be long.
+                var some = new List<LogEntry>();
+                var link = "";
+                foreach (var entry in entries)
+                {
+                    some.Add(entry);
+                    var longer = IssueLink(phone, some);
+                    if (longer.Length > 6000) { some.RemoveAt(some.Count - 1); break; }
+                    link = longer;
+                }
+                if (link == "") link = IssueLink(phone, some);
+                if (!await Launcher.LaunchUriAsync(new Uri(link))) status.Text = "the browser didn't open.";
+            };
+        }
+
+        private static string IssueLink(string phone, List<LogEntry> entries)
+        {
+            return Repo + "/issues/new?body=" + Uri.EscapeDataString("**What went wrong?**\n\n\n**Error log**\n\n```\n" + LogReport.Compose(phone, entries).Replace("\r", "") + "```\n");
+        }
+
+        private void OnShare(DataTransferManager sender, DataRequestedEventArgs e)
+        {
+            if (_report == null) return;
+            e.Request.Data.Properties.Title = "metrotunes error log";
+            e.Request.Data.SetText(_report);
+        }
+
+        // Not the phone's own name (FriendlyName): it may hold the user's name.
+        private static string Phone()
+        {
+            var d = new EasClientDeviceInformation();
+            return "metrotunes " + Updates.Installed.ToString(3) + ", " + d.SystemManufacturer + " " + d.SystemProductName + ", windows phone 8.1";
         }
     }
 }

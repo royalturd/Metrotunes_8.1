@@ -202,6 +202,11 @@
     <DataTemplate x:Key="TabHeader">
         <TextBlock Text="{Binding}" FontFamily="Segoe WP Light" FontSize="57" />
     </DataTemplate>
+    <DataTemplate x:Key="RowLog">
+        <StackPanel Margin="0,8,0,4">
+            <TextBlock Text="{Binding Time}" Style="{StaticResource G}" FontSize="13" />
+            <TextBlock Text="{Binding Text}" FontSize="14.5" Foreground="White" TextWrapping="Wrap" />
+        </StackPanel>
     </DataTemplate>
     <!-- Bound to a Song or a Row, which have the same names. -->
     <DataTemplate x:Key="Row62">

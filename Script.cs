@@ -68,6 +68,7 @@ namespace MetroTunes
                     else if (what == "info") OpenInfo();
                     else if (what == "check") { var r = await Core.Updates.CheckAsync(); Log.Write("  release " + r.Name + ", " + r.Changes.Count + " changes"); OpenUpdate(r); }
                     else if (what == "note") { _update = new Core.Release { Version = new Version(1, 1, 0) }; Get<TextBlock>("UpdateText").Text = "metrotunes 1.1.0 is out"; Show("UpdateNote", true); }
+                    else if (what == "errors") OpenErrorLog();
                     else if (what == "click") new Windows.UI.Xaml.Automation.Peers.ButtonAutomationPeer((Button)(_pages.Count == 0 ? null : _pages.Last().FindName(arg)) ?? Get<Button>(arg)).Invoke();
                     else if (what == "mix") OpenItem(_shelves[0].Items[int.Parse(arg)]);
                     else if (what == "list") { var l = (System.Collections.Generic.List<Song>)_pages.Last().Tag; PlayList(l, l[int.Parse(arg)], true); }
